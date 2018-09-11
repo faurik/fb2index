@@ -13,7 +13,7 @@
 
 package main
 
-import "github.com/opennota/fb2index/trigram"
+import "gitlab.com/opennota/fb2index/trigram"
 
 var (
 	trgmAuthorIndex   = trigram.NewIndex()

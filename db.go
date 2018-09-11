@@ -19,7 +19,8 @@ import (
 
 	"github.com/jmoiron/sqlx"
 	_ "github.com/mattn/go-sqlite3"
-	"github.com/opennota/fb2index/trigram"
+
+	"gitlab.com/opennota/fb2index/trigram"
 )
 
 var (
