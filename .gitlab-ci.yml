@@ -4,12 +4,6 @@ stages:
   - build
   - test
 
-before_script:
-  - go get github.com/jmoiron/sqlx
-  - go get github.com/mattn/go-sqlite3
-  - go get github.com/rogpeppe/go-charset/charset
-  - go get github.com/rogpeppe/go-charset/data
-
 build:
   stage: build
   script:
