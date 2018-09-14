@@ -30,8 +30,8 @@ import (
 var rImageName = regexp.MustCompile(`^(\d+)_(\d+)\.(?:jpg|jpeg|png|gif)$`)
 
 func logError(r *http.Request, err error) {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
+	host, _, err2 := net.SplitHostPort(r.RemoteAddr)
+	if err2 != nil {
 		host = r.RemoteAddr
 	}
 	log.Println(err, "--", host, r.Method, r.URL, r.Referer(), r.UserAgent())

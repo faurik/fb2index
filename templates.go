@@ -60,13 +60,14 @@ var funcs = template.FuncMap{
 
 func mustParse(data ...string) *template.Template {
 	var root *template.Template
-	for _, s := range data {
+	for i, s := range data {
+		name := fmt.Sprint(i)
 		var t *template.Template
 		if root == nil {
-			root = template.New("")
+			root = template.New(name)
 			t = root
 		} else {
-			t = root.New("")
+			t = root.New(name)
 		}
 		_, err := t.Funcs(funcs).Parse(s)
 		if err != nil {
