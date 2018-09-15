@@ -28,10 +28,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rogpeppe/go-charset/charset"
-	_ "github.com/rogpeppe/go-charset/data"
-
 	"gitlab.com/opennota/fb2index/cache"
+	"gitlab.com/opennota/fb2index/charset"
 )
 
 var (
