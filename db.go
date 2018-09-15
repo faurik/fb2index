@@ -15,10 +15,11 @@ package main
 
 import (
 	"database/sql"
+	"errors"
 	"log"
 
 	"github.com/jmoiron/sqlx"
-	_ "github.com/mattn/go-sqlite3"
+	sqlite3 "github.com/mattn/go-sqlite3"
 
 	"gitlab.com/opennota/fb2index/trigram"
 )
@@ -26,7 +27,8 @@ import (
 var (
 	db *sqlx.DB
 
-	ErrNoRows = sql.ErrNoRows
+	ErrNoRows         = sql.ErrNoRows
+	ErrAlreadyIndexed = errors.New("already indexed")
 )
 
 func initDB() {
@@ -418,7 +420,11 @@ func insertWorker(tx *sqlx.Tx, books <-chan book, done chan<- bool) {
 	for book := range books {
 		err := indexBook(tx, book)
 		if err != nil {
-			log.Printf("%s/%s: failed to add book: %v", book.Archive, book.Filename, err)
+			if err == ErrAlreadyIndexed {
+				log.Printf("%s/%s: already indexed", book.Archive, book.Filename)
+			} else {
+				log.Printf("%s/%s: failed to add book: %v", book.Archive, book.Filename, err)
+			}
 		}
 	}
 
@@ -495,6 +501,9 @@ func indexBook(tx *sqlx.Tx, b book) error {
 	_, err := tx.Exec("INSERT INTO books (title, lang, archive, filename, offset, compressed_size, uncompressed_size, crc32) VALUES (?, ?, ?, ?, ?, ?, ?, ?);",
 		b.Title, b.Lang, b.Archive, b.Filename, b.Offset, b.CompressedSize, b.UncompressedSize, b.CRC32)
 	if err != nil {
+		if sqlErr, ok := err.(sqlite3.Error); ok && sqlErr.Code == sqlite3.ErrConstraint {
+			return ErrAlreadyIndexed
+		}
 		return err
 	}
 
