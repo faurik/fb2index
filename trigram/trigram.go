@@ -49,7 +49,7 @@ func normalize(r rune) rune {
 	return r
 }
 
-func appendUnique(tt []T, t T) []T {
+func appendUniq(tt []T, t T) []T {
 	for _, v := range tt {
 		if v == t {
 			return tt
@@ -73,7 +73,7 @@ func Extract(s string) []T {
 		if size == 0 {
 			if rr[1] != ' ' {
 				rr[2] = ' '
-				tt = appendUnique(tt, mkT(rr))
+				tt = appendUniq(tt, mkT(rr))
 			}
 			break
 		}
@@ -89,7 +89,7 @@ func Extract(s string) []T {
 			continue
 		}
 
-		tt = appendUnique(tt, mkT(rr))
+		tt = appendUniq(tt, mkT(rr))
 
 		rr[0] = rr[1]
 		rr[1] = rr[2]
