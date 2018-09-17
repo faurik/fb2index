@@ -66,19 +66,8 @@ func Extract(s string) []T {
 
 	rr := [3]rune{' ', ' ', ' '}
 	tt := make([]T, 0, len(s))
-	i := 0
 
-	for {
-		r, size := utf8.DecodeRuneInString(s[i:])
-		if size == 0 {
-			if rr[1] != ' ' {
-				rr[2] = ' '
-				tt = appendUniq(tt, mkT(rr))
-			}
-			break
-		}
-		i += size
-
+	for _, r := range s {
 		if unicode.IsLetter(r) {
 			rr[2] = normalize(unicode.ToLower(r))
 		} else if unicode.IsDigit(r) {
@@ -91,8 +80,12 @@ func Extract(s string) []T {
 
 		tt = appendUniq(tt, mkT(rr))
 
-		rr[0] = rr[1]
-		rr[1] = rr[2]
+		rr[0], rr[1] = rr[1], rr[2]
+	}
+
+	if rr[1] != ' ' {
+		rr[2] = ' '
+		tt = appendUniq(tt, mkT(rr))
 	}
 
 	if len(tt) == 0 {
