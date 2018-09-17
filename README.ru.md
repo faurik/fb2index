@@ -6,11 +6,13 @@ fb2index [![License](http://img.shields.io/:license-gpl3-blue.svg)](http://www.g
 Сборка
 ------
 
-Собирается приложение традиционно, с помощью `go get` (перед этим нужно установить [Go](https://golang.org/dl), а в Windows - ещё и [git](https://git-scm.com/download/win)):
+Готовые сборки можно скачать [отсюда](https://github.com/opennota/fb2index/releases).
+
+Собирается приложение традиционно, с помощью `go get` (перед этим нужно установить [Go](https://golang.org/dl) и [git](https://git-scm.com/)):
 
     go get -u gitlab.com/opennota/fb2index
 
-Из-за использования базы данных SQLite3, написанной на C, сборка под Windows несколько сложнее и потребует также установки [MinGW](http://www.mingw.org/).
+Из-за использования СУБД SQLite3, написанной на C, сборка под Windows несколько сложнее и потребует также установки [MinGW](http://www.mingw.org/).
 
 Использование
 -------------
