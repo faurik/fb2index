@@ -46,6 +46,9 @@ func TestBasicFunctionality(t *testing.T) {
 		t.Fatal("want HTTP OK, got", resp.StatusCode)
 	}
 	data, err := ioutil.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !bytes.Contains(data, []byte("</html>")) {
 		t.Fatal("got incomplete HTML")
 	}
@@ -64,6 +67,9 @@ func TestBasicFunctionality(t *testing.T) {
 		t.Fatal("want HTTP OK, got", resp.StatusCode)
 	}
 	data, err = ioutil.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !bytes.Contains(data, []byte("</html>")) {
 		t.Fatal("got incomplete HTML")
 	}
@@ -85,6 +91,9 @@ func TestBasicFunctionality(t *testing.T) {
 		t.Fatal("want HTTP OK, got", resp.StatusCode)
 	}
 	data, err = ioutil.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !bytes.Contains(data, []byte("</html>")) {
 		t.Fatal("got incomplete HTML")
 	}
