@@ -33,7 +33,7 @@ import (
 )
 
 var (
-	ErrNoTitle = errors.New("no title, skipping")
+	ErrNoTitle = errors.New("no title or non-valid title, skipping")
 	ErrSkip    = errors.New("skip this book")
 )
 
