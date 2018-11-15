@@ -159,7 +159,7 @@ func validGenre(s string) bool {
 }
 
 func ParseDesc(r io.Reader) (*fb2desc, error) {
-	d := xml.NewDecoder(io.LimitReader(r, 16384))
+	d := xml.NewDecoder(io.LimitReader(r, 32768))
 	d.CharsetReader = charset.NewReader
 
 	var a author
