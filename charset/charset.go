@@ -15,7 +15,7 @@
 package charset
 
 import (
-	"fmt"
+	"errors"
 	"io"
 	"strings"
 
@@ -24,6 +24,8 @@ import (
 	"golang.org/x/text/encoding/unicode"
 	"golang.org/x/text/transform"
 )
+
+var ErrUnsupportedCharset = errors.New("unsupported charset")
 
 // The actual FB2 XML encodings in the wild.
 var nameMap = map[string]encoding.Encoding{
@@ -40,7 +42,7 @@ var nameMap = map[string]encoding.Encoding{
 func NewReader(label string, input io.Reader) (io.Reader, error) {
 	e := nameMap[strings.ToLower(strings.TrimSpace(label))]
 	if e == nil {
-		return nil, fmt.Errorf("unsupported charset: %q", label)
+		return nil, ErrUnsupportedCharset
 	}
 	return transform.NewReader(input, e.NewDecoder()), nil
 }
