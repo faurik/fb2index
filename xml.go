@@ -191,6 +191,7 @@ func ParseDesc(r io.Reader) (*fb2desc, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	d := xml.NewDecoder(r)
 	d.CharsetReader = charset.NewReader
 
@@ -402,9 +403,9 @@ func (b *book) AnnotationAndCover() (string, string, error) {
 	d := xml.NewDecoder(r)
 	d.CharsetReader = charset.NewReader
 
-	var ann string
-	var imageHref string
-	var imageName string
+	ann := ""
+	imageHref := ""
+	imageName := ""
 
 	for {
 		tok, err := d.Token()
