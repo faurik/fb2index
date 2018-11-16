@@ -362,7 +362,7 @@ func parseCoverPage(d *xml.Decoder) (string, error) {
 }
 
 func parseBinary(d *xml.Decoder) ([]byte, error) {
-	var buf strings.Builder
+	var buf bytes.Buffer
 
 	for {
 		tok, err := d.Token()
@@ -375,8 +375,7 @@ func parseBinary(d *xml.Decoder) ([]byte, error) {
 			buf.Write(tok)
 		case xml.EndElement:
 			if tok.Name.Local == "binary" {
-				r := strings.NewReader(buf.String())
-				return ioutil.ReadAll(base64.NewDecoder(base64.StdEncoding, r))
+				return ioutil.ReadAll(base64.NewDecoder(base64.StdEncoding, &buf))
 			}
 		}
 	}
