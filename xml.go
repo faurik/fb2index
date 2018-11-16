@@ -441,6 +441,9 @@ func (b *book) AnnotationAndCover() (string, string, error) {
 					return ann, imageName, nil
 				}
 			case "body":
+				if imageHref == "" {
+					return ann, "", nil
+				}
 				err := skip(d, tok.Name)
 				if err != nil {
 					return "", "", err
