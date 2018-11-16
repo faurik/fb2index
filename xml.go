@@ -441,9 +441,6 @@ func (b *book) AnnotationAndCover() (string, string, error) {
 					return ann, imageName, nil
 				}
 			case "body":
-				if imageHref == "" {
-					return ann, "", nil
-				}
 				err := skip(d, tok.Name)
 				if err != nil {
 					return "", "", err
@@ -467,7 +464,12 @@ func (b *book) AnnotationAndCover() (string, string, error) {
 				return ann, imageName, nil
 			}
 		case xml.EndElement:
-			if tok.Name.Local == "FictionBook" {
+			switch tok.Name.Local {
+			case "title-info":
+				if imageHref == "" {
+					return ann, "", nil
+				}
+			case "FictionBook":
 				return ann, "", nil
 			}
 		}
