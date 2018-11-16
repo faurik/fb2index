@@ -27,6 +27,8 @@ import (
 
 var ErrUnsupportedCharset = errors.New("unsupported charset")
 
+var utf16le = unicode.UTF16(unicode.LittleEndian, unicode.IgnoreBOM)
+
 // The actual FB2 XML encodings in the wild.
 var nameMap = map[string]encoding.Encoding{
 	"utf-8":        unicode.UTF8,
@@ -35,7 +37,9 @@ var nameMap = map[string]encoding.Encoding{
 	"koi8-r":       charmap.KOI8R,
 	"iso-8859-1":   charmap.ISO8859_1,
 	"iso-8859-5":   charmap.ISO8859_5,
-	"utf-16":       unicode.UTF16(unicode.LittleEndian, unicode.UseBOM),
+	"utf-16":       utf16le,
+	"utf-16le":     utf16le,
+	"utf-16be":     unicode.UTF16(unicode.BigEndian, unicode.IgnoreBOM),
 }
 
 // NewReader returns a new charset-conversion reader, converting from the provided charset into UTF-8.

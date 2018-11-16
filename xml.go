@@ -14,6 +14,7 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/base64"
 	"encoding/xml"
@@ -158,8 +159,39 @@ func validGenre(s string) bool {
 	return true
 }
 
+func perhapsUTF16(r io.Reader) (io.Reader, error) {
+	buf := make([]byte, 6)
+	if _, err := io.ReadFull(r, buf); err != nil {
+		return nil, err
+	}
+	const utf16le = "\xff\xfe\x3c\x00\x3f\x00"
+	const utf16be = "\xfe\xff\x00\x3c\x00\x3f"
+	if s := string(buf); s == utf16le || s == utf16be {
+		br := bufio.NewReader(r)
+		if _, err := br.ReadSlice('>'); err != nil {
+			return nil, err
+		}
+		encoding := "UTF-16BE"
+		if s == utf16le {
+			if _, err := br.Discard(1); err != nil {
+				return nil, err
+			}
+			encoding = "UTF-16LE"
+		}
+		return io.MultiReader(
+			strings.NewReader(fmt.Sprintf(`<?xml version="1.0" encoding="%s"?>`, encoding)),
+			br,
+		), nil
+	}
+	return io.MultiReader(bytes.NewReader(buf), r), nil
+}
+
 func ParseDesc(r io.Reader) (*fb2desc, error) {
-	d := xml.NewDecoder(io.LimitReader(r, 32768))
+	r, err := perhapsUTF16(r)
+	if err != nil {
+		return nil, err
+	}
+	d := xml.NewDecoder(r)
 	d.CharsetReader = charset.NewReader
 
 	var a author
@@ -356,11 +388,16 @@ func (b *book) makeImageName(href string) string {
 }
 
 func (b *book) AnnotationAndCover() (string, string, error) {
-	r, err := b.OpenDeflate()
+	dr, err := b.OpenDeflate()
 	if err != nil {
 		return "", "", err
 	}
-	defer r.Close()
+	defer dr.Close()
+
+	r, err := perhapsUTF16(dr)
+	if err != nil {
+		return "", "", err
+	}
 
 	d := xml.NewDecoder(r)
 	d.CharsetReader = charset.NewReader
@@ -434,11 +471,16 @@ func (b *book) AnnotationAndCover() (string, string, error) {
 }
 
 func (b *book) HTML() (string, error) {
-	r, err := b.OpenDeflate()
+	dr, err := b.OpenDeflate()
 	if err != nil {
 		return "", err
 	}
-	defer r.Close()
+	defer dr.Close()
+
+	r, err := perhapsUTF16(dr)
+	if err != nil {
+		return "", err
+	}
 
 	d := xml.NewDecoder(r)
 	d.CharsetReader = charset.NewReader
@@ -578,11 +620,16 @@ func (b *book) HTML() (string, error) {
 }
 
 func (b *book) Image(sum uint32) ([]byte, error) {
-	r, err := b.OpenDeflate()
+	dr, err := b.OpenDeflate()
 	if err != nil {
 		return nil, err
 	}
-	defer r.Close()
+	defer dr.Close()
+
+	r, err := perhapsUTF16(dr)
+	if err != nil {
+		return nil, err
+	}
 
 	d := xml.NewDecoder(r)
 	d.CharsetReader = charset.NewReader
