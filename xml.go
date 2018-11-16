@@ -99,7 +99,7 @@ func skip(d *xml.Decoder, name xml.Name) error {
 }
 
 func text(d *xml.Decoder, name xml.Name) string {
-	var buf bytes.Buffer
+	var buf strings.Builder
 
 	for {
 		tok, err := d.Token()
@@ -109,7 +109,7 @@ func text(d *xml.Decoder, name xml.Name) string {
 
 		switch tok := tok.(type) {
 		case xml.EndElement:
-			return string(bytes.TrimSpace(buf.Bytes()))
+			return strings.TrimSpace(buf.String())
 		case xml.CharData:
 			buf.Write(tok)
 		default:
@@ -279,7 +279,7 @@ loop:
 }
 
 func parseAnnotation(d *xml.Decoder) (string, error) {
-	var buf bytes.Buffer
+	var buf strings.Builder
 
 	for {
 		tok, err := d.Token()
@@ -362,7 +362,7 @@ func parseCoverPage(d *xml.Decoder) (string, error) {
 }
 
 func parseBinary(d *xml.Decoder) ([]byte, error) {
-	var buf bytes.Buffer
+	var buf strings.Builder
 
 	for {
 		tok, err := d.Token()
@@ -375,7 +375,8 @@ func parseBinary(d *xml.Decoder) ([]byte, error) {
 			buf.Write(tok)
 		case xml.EndElement:
 			if tok.Name.Local == "binary" {
-				return ioutil.ReadAll(base64.NewDecoder(base64.StdEncoding, &buf))
+				r := strings.NewReader(buf.String())
+				return ioutil.ReadAll(base64.NewDecoder(base64.StdEncoding, r))
 			}
 		}
 	}
@@ -486,7 +487,7 @@ func (b *book) HTML() (string, error) {
 	d.CharsetReader = charset.NewReader
 
 	images := make(map[string]string)
-	var buf bytes.Buffer
+	var buf strings.Builder
 
 	for {
 		tok, err := d.Token()

@@ -8,7 +8,7 @@ fb2index [![License](http://img.shields.io/:license-gpl3-blue.svg)](http://www.g
 
 Готовые сборки можно скачать [отсюда](https://github.com/opennota/fb2index/releases).
 
-Собирается приложение традиционно, с помощью `go get` (перед этим нужно установить [Go](https://golang.org/dl) и [git](https://git-scm.com/)):
+Собирается приложение традиционно, с помощью `go get` (перед этим нужно установить [Go](https://golang.org/dl) версии 1.10 или выше и [git](https://git-scm.com/)):
 
     go get -u gitlab.com/opennota/fb2index
 
