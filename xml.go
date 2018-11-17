@@ -159,13 +159,16 @@ func validGenre(s string) bool {
 	return true
 }
 
-func perhapsUTF16(r io.Reader) (io.Reader, error) {
-	buf := make([]byte, 6)
+// adaptUTF16 detects if the data from r is in UTF-16, and, if so, replaces the XML declaration
+// with one in UTF-8 so that encoding/xml could parse it.
+// See also https://www.w3.org/TR/xml/#sec-guessing-no-ext-info
+func adaptUTF16(r io.Reader) (io.Reader, error) {
+	buf := make([]byte, 4)
 	if _, err := io.ReadFull(r, buf); err != nil {
 		return nil, err
 	}
-	const utf16le = "\xff\xfe\x3c\x00\x3f\x00"
-	const utf16be = "\xfe\xff\x00\x3c\x00\x3f"
+	const utf16le = "\xff\xfe\x3c\x00"
+	const utf16be = "\xfe\xff\x00\x3c"
 	if s := string(buf); s == utf16le || s == utf16be {
 		br := bufio.NewReader(r)
 		if _, err := br.ReadSlice('>'); err != nil {
@@ -187,7 +190,7 @@ func perhapsUTF16(r io.Reader) (io.Reader, error) {
 }
 
 func ParseDesc(r io.Reader) (*fb2desc, error) {
-	r, err := perhapsUTF16(r)
+	r, err := adaptUTF16(r)
 	if err != nil {
 		return nil, err
 	}
@@ -395,7 +398,7 @@ func (b *book) AnnotationAndCover() (string, string, error) {
 	}
 	defer dr.Close()
 
-	r, err := perhapsUTF16(dr)
+	r, err := adaptUTF16(dr)
 	if err != nil {
 		return "", "", err
 	}
@@ -483,7 +486,7 @@ func (b *book) HTML() (string, error) {
 	}
 	defer dr.Close()
 
-	r, err := perhapsUTF16(dr)
+	r, err := adaptUTF16(dr)
 	if err != nil {
 		return "", err
 	}
@@ -632,7 +635,7 @@ func (b *book) Image(sum uint32) ([]byte, error) {
 	}
 	defer dr.Close()
 
-	r, err := perhapsUTF16(dr)
+	r, err := adaptUTF16(dr)
 	if err != nil {
 		return nil, err
 	}
