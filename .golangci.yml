@@ -8,6 +8,7 @@ linters:
     - godox
     - gofmt
     - goimports
+    - golint
     - gosec
     - gosimple
     - govet
@@ -26,3 +27,8 @@ linters:
     - unused
     - varcheck
     - whitespace
+issues:
+  exclude-rules:
+    - text: "returns unexported type"
+      linters:
+        - golint
