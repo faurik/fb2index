@@ -68,13 +68,14 @@ func Extract(s string) []T {
 	tt := make([]T, 0, len(s))
 
 	for _, r := range s {
-		if unicode.IsLetter(r) {
+		switch {
+		case unicode.IsLetter(r):
 			rr[2] = normalize(unicode.ToLower(r))
-		} else if unicode.IsDigit(r) {
+		case unicode.IsDigit(r):
 			rr[2] = r
-		} else if rr[1] != ' ' && unicode.IsSpace(r) {
+		case rr[1] != ' ' && unicode.IsSpace(r):
 			rr[2] = ' '
-		} else {
+		default:
 			continue
 		}
 

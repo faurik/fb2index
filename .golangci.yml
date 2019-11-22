@@ -4,6 +4,7 @@ linters:
     - deadcode
     - dogsled
     - errcheck
+    - gocritic
     - godox
     - gofmt
     - goimports
