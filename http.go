@@ -128,7 +128,7 @@ func bookHandler(w http.ResponseWriter, r *http.Request) {
 				HTML template.HTML
 			}{
 				b,
-				template.HTML(html),
+				template.HTML(html), //nolint:gosec
 			})
 			if err != nil {
 				logError(r, err)
@@ -168,7 +168,7 @@ func bookHandler(w http.ResponseWriter, r *http.Request) {
 				Language string
 			}{
 				b,
-				template.HTML(ann),
+				template.HTML(ann), //nolint:gosec
 				cover,
 				iso639_1[b.Lang],
 			})

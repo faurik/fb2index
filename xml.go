@@ -73,7 +73,7 @@ type fb2desc struct {
 	Lang        string
 }
 
-func skip(d *xml.Decoder, name xml.Name) error {
+func skip(d xml.TokenReader, name xml.Name) error {
 	lvl := 0
 
 	for {
@@ -98,7 +98,7 @@ func skip(d *xml.Decoder, name xml.Name) error {
 	}
 }
 
-func text(d *xml.Decoder, name xml.Name) string {
+func text(d xml.TokenReader) string {
 	var buf strings.Builder
 
 	for {
@@ -219,7 +219,7 @@ loop:
 			case "title-info":
 				inTitleInfo = true
 			case "genre":
-				g := normalizeGenre(text(d, tok.Name))
+				g := normalizeGenre(text(d))
 				if validGenre(g) {
 					desc.Genres = append(desc.Genres, genre{
 						Name: g,
@@ -228,17 +228,17 @@ loop:
 			case "author", "translator":
 				a = author{}
 			case "first-name":
-				a.FirstName = text(d, tok.Name)
+				a.FirstName = text(d)
 			case "middle-name":
-				a.MiddleName = text(d, tok.Name)
+				a.MiddleName = text(d)
 			case "last-name":
-				a.LastName = text(d, tok.Name)
+				a.LastName = text(d)
 			case "nickname":
-				a.Nickname = text(d, tok.Name)
+				a.Nickname = text(d)
 			case "book-title":
-				desc.Title = text(d, tok.Name)
+				desc.Title = text(d)
 			case "lang":
-				desc.Lang = text(d, tok.Name)
+				desc.Lang = text(d)
 				if !languageAllowed(desc.Lang) {
 					return nil, ErrSkip
 				}
@@ -282,7 +282,7 @@ loop:
 	return &desc, nil
 }
 
-func parseAnnotation(d *xml.Decoder) (string, error) {
+func parseAnnotation(d xml.TokenReader) (string, error) {
 	var buf strings.Builder
 
 	for {
@@ -342,7 +342,7 @@ func parseAnnotation(d *xml.Decoder) (string, error) {
 	}
 }
 
-func parseCoverPage(d *xml.Decoder) (string, error) {
+func parseCoverPage(d xml.TokenReader) (string, error) {
 	for {
 		tok, err := d.Token()
 		if err != nil {
@@ -365,7 +365,7 @@ func parseCoverPage(d *xml.Decoder) (string, error) {
 	}
 }
 
-func parseBinary(d *xml.Decoder) ([]byte, error) {
+func parseBinary(d xml.TokenReader) ([]byte, error) {
 	var buf bytes.Buffer
 
 	for {
