@@ -412,7 +412,7 @@ func imageHandler(w http.ResponseWriter, r *http.Request) {
 
 	if name == "no-cover.png" {
 		w.Header().Add("Content-Type", "image/png")
-		w.Write(nocoverpng)
+		_, _ = w.Write(nocoverpng)
 		return
 	}
 
@@ -475,7 +475,7 @@ func imageHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func robotsHandler(w http.ResponseWriter, r *http.Request) {
-	w.Write([]byte("User-agent: *\nDisallow: /\n"))
+	_, _ = w.Write([]byte("User-agent: *\nDisallow: /\n"))
 }
 
 func cssHandler(w http.ResponseWriter, r *http.Request) {

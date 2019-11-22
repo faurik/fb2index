@@ -31,7 +31,7 @@ func TestBasicFunctionality(t *testing.T) {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	defer cmd.Process.Kill()
+	defer cmd.Process.Kill() //nolint:errcheck
 
 	time.Sleep(1 * time.Second)
 

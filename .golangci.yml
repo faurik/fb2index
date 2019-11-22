@@ -3,6 +3,7 @@ linters:
     - bodyclose
     - deadcode
     - dogsled
+    - errcheck
     - godox
     - gofmt
     - goimports
@@ -24,5 +25,3 @@ linters:
     - unused
     - varcheck
     - whitespace
-  disable:
-    - errcheck

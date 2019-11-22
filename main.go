@@ -93,7 +93,9 @@ func main() {
 			}
 
 			if fi.IsDir() {
-				filepath.Walk(path, walker(index))
+				if err := filepath.Walk(path, walker(index)); err != nil {
+					log.Printf("%s: %v", path, err)
+				}
 				continue
 			}
 		}

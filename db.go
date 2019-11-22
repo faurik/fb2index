@@ -431,7 +431,9 @@ func insertWorker(tx *sqlx.Tx, books <-chan book, done chan<- bool) {
 	err := tx.Commit()
 	if err != nil {
 		log.Printf("Commit failed: %v", err)
-		tx.Rollback()
+		if err2 := tx.Rollback(); err2 != nil {
+			log.Printf("Rollback failed: %v", err2)
+		}
 	}
 }
 
