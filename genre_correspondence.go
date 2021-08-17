@@ -143,9 +143,9 @@ func normalizeGenre(g string) string {
 		return "great_story"
 	case "newspapers":
 		return "periodic"
-	case "none": //??
+	case "none": // ??
 		return ""
-	case "nsf": //??
+	case "nsf": // ??
 		return ""
 	case "palmistry":
 		return "astrology"
