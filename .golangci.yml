@@ -48,11 +48,4 @@ linters:
 
 linters-settings:
   govet:
-    check-shadowing: false
     fieldalignment: true
-
-issues:
-  exclude-rules:
-    - text: "returns unexported type"
-      linters:
-        - golint
