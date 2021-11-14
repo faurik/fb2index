@@ -563,7 +563,7 @@ func (b *book) HTML() (string, error) {
 				if strings.HasPrefix(href, "#") {
 					imageName := b.makeImageName(href[1:])
 
-					buf.WriteString(`<img src="/i/`)
+					buf.WriteString(`<img loading="lazy" src="/i/`)
 					buf.WriteString(imageName)
 					if alt := attr(tok, "alt"); alt != "" {
 						buf.WriteString(`" alt="`)
