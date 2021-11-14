@@ -19,7 +19,8 @@ import (
 	"log"
 
 	"github.com/jmoiron/sqlx"
-	sqlite3 "github.com/mattn/go-sqlite3"
+	sqlite3 "modernc.org/sqlite"
+	sqlite3lib "modernc.org/sqlite/lib"
 
 	"gitlab.com/opennota/fb2index/trigram"
 )
@@ -32,7 +33,7 @@ var (
 )
 
 func initDB() {
-	db = sqlx.MustConnect("sqlite3", *dataSource)
+	db = sqlx.MustConnect("sqlite", *dataSource)
 	db.MustExec(`CREATE TABLE IF NOT EXISTS books (
 				id              INTEGER PRIMARY KEY AUTOINCREMENT,
 				title           TEXT,
@@ -503,7 +504,7 @@ func indexBook(tx *sqlx.Tx, b book) error {
 	_, err := tx.Exec("INSERT INTO books (title, lang, archive, filename, offset, compressed_size, uncompressed_size, crc32) VALUES (?, ?, ?, ?, ?, ?, ?, ?);",
 		b.Title, b.Lang, b.Archive, b.Filename, b.Offset, b.CompressedSize, b.UncompressedSize, b.CRC32)
 	if err != nil {
-		if sqlErr, ok := err.(sqlite3.Error); ok && sqlErr.Code == sqlite3.ErrConstraint {
+		if sqlErr, ok := err.(*sqlite3.Error); ok && sqlErr.Code() == sqlite3lib.SQLITE_CONSTRAINT {
 			return ErrAlreadyIndexed
 		}
 		return err
