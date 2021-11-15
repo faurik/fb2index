@@ -49,3 +49,4 @@ linters:
 linters-settings:
   govet:
     fieldalignment: true
+    check-shadowing: true

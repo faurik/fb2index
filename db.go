@@ -540,12 +540,12 @@ func indexBook(tx *sqlx.Tx, b book) error {
 			return err
 		}
 
-		if inserted {
-			for _, s := range []string{a.FirstName, a.MiddleName, a.LastName, a.Nickname} {
-				trgm := trigram.Extract(s)
+		for _, s := range []string{a.FirstName, a.MiddleName, a.LastName, a.Nickname} {
+			trgm := trigram.Extract(s)
+			if inserted {
 				trgmAuthorIndex.AddTrigrams(authorID, trgm)
-				trigrams = append(trigrams, trgm...)
 			}
+			trigrams = append(trigrams, trgm...)
 		}
 	}
 
@@ -560,12 +560,12 @@ func indexBook(tx *sqlx.Tx, b book) error {
 			return err
 		}
 
-		if inserted {
-			for _, s := range []string{a.FirstName, a.MiddleName, a.LastName, a.Nickname} {
-				trgm := trigram.Extract(s)
+		for _, s := range []string{a.FirstName, a.MiddleName, a.LastName, a.Nickname} {
+			trgm := trigram.Extract(s)
+			if inserted {
 				trgmAuthorIndex.AddTrigrams(authorID, trgm)
-				trigrams = append(trigrams, trgm...)
 			}
+			trigrams = append(trigrams, trgm...)
 		}
 	}
 
@@ -580,10 +580,10 @@ func indexBook(tx *sqlx.Tx, b book) error {
 			return err
 		}
 
+		trgm := trigram.Extract(s.Name)
+		trigrams = append(trigrams, trgm...)
 		if inserted {
-			trgm := trigram.Extract(s.Name)
 			trgmSequenceIndex.AddTrigrams(seqID, trgm)
-			trigrams = append(trigrams, trgm...)
 		}
 	}
 
