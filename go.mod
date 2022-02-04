@@ -12,6 +12,7 @@ require (
 	golang.org/x/tools v0.1.7 // indirect
 	modernc.org/libc v1.11.72 // indirect
 	modernc.org/sqlite v1.14.1
+	gopkg.in/ini.v1 v1.66.3 // indirect
 )
 
 go 1.13

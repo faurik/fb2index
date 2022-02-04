@@ -16,6 +16,7 @@ package main
 import (
 	"flag"
 	"log"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -24,8 +25,8 @@ import (
 )
 
 var (
-	dataSource = flag.String("db", "file::memory:?cache=shared", "SQLite database")
-	addr       = flag.String("http", "127.0.0.1:8080", "HTTP service address")
+	dataSource = flag.String("db", "file::memory:?cache=shared", "SQLite/MySql database. See README.ru.md for details")
+	addr       = flag.String("http", "127.0.0.1:8080", "HTTP service [address][:port]")
 	recursive  = flag.Bool("r", false, "Recursively search for .zip files")
 	parallel   = flag.Int("j", runtime.NumCPU(), "Number of parallel jobs")
 	languages  = flag.String("l", "", "Comma-separated languages (default: all)")
@@ -35,6 +36,8 @@ var (
 	sequencesPerPage = flag.Int("spp", 50, "Sequences per page")
 
 	cssPath = flag.String("css", "", "Use CSS file")
+
+	indexerVariant = flag.String("indexer", "internal", "How search works. Possible value: internal, like")
 
 	allowedLanguages []string
 
@@ -62,10 +65,23 @@ func walker(index func(string)) filepath.WalkFunc {
 }
 
 func main() {
+	flag.Usage = func() {
+	    w := flag.CommandLine.Output()
+	    fmt.Fprintf(w, "Usage: fb2index [options] [file1 file2 ... fileN]\n")
+	    flag.PrintDefaults()
+	}
 	log.SetFlags(0)
 	flag.Parse()
 	if *languages != "" {
 		allowedLanguages = strings.Split(*languages, ",")
+	}
+
+	if *indexerVariant == "like" {
+	    indexer = indexer_like
+	} else if *indexerVariant == "fulltext" {
+	    indexer = indexer_fulltext
+	} else {
+	    indexer = indexer_internal
 	}
 
 	initDB()
