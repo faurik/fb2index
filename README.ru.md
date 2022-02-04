@@ -26,6 +26,7 @@ fb2index [![License](http://img.shields.io/:license-gpl3-blue.svg)](http://www.g
 База данных по умолчанию хранится в оперативной памяти. Чтобы сохранить её на диск, укажите опцию `-db ПУТЬ_К_БД`. Если база на диске уже есть и добавлять новые книги в библиотеку не надо, указывайте при запуске только опцию `-db` с путём к базе.
 
 Для использования внешней СУБД MySql используйте опцию `-db mysql`, в этом случае программа будет искать реквизиты доступа к серверу MySql в файле mysql.ini (пример находится в `mysql/mysql.ini` ), расположенном рядом с программой. Формат файла:
+
     [MYSQL]
     user = fb2index
     password = fb2index
@@ -37,6 +38,7 @@ fb2index [![License](http://img.shields.io/:license-gpl3-blue.svg)](http://www.g
     ;tls=2 - on-verify CA
 
 Для первичного создания базы данных/пользователя используйте комманды MySql:
+
     $ mysql -u root -p
     mysql> CREATE DATABASE 'fb2index';
     mysql> CREATE USER 'fb2index'@'127.0.0.1' IDENTIFIED BY 'fb2index';
