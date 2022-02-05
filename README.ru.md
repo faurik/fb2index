@@ -40,7 +40,7 @@ fb2index [![License](http://img.shields.io/:license-gpl3-blue.svg)](http://www.g
 Для первичного создания базы данных/пользователя используйте команды MySql:
 
     $ mysql -u root -p
-    mysql> CREATE DATABASE 'fb2index';
+    mysql> CREATE DATABASE fb2index;
     mysql> CREATE USER 'fb2index'@'127.0.0.1' IDENTIFIED BY 'fb2index';
     mysql> GRANT ALL ON fb2index.* TO 'fb2index'@'127.0.0.1';
     mysql> FLUSH PRIVILEGES;
