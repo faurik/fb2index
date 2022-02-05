@@ -23,11 +23,10 @@ import (
 
 	mysql "github.com/go-sql-driver/mysql"
 	"github.com/jmoiron/sqlx"
-	sqlite3 "modernc.org/sqlite"
-	sqlite3lib "modernc.org/sqlite/lib"
-
 	"gitlab.com/opennota/fb2index/trigram"
 	ini "gopkg.in/ini.v1"
+	sqlite3 "modernc.org/sqlite"
+	sqlite3lib "modernc.org/sqlite/lib"
 )
 
 var (
@@ -46,6 +45,106 @@ var (
 	indexerFulltext = 12
 )
 
+type Indexer struct {
+	jobs                   <-chan book
+	done                   chan bool
+	tx                     *sqlx.Tx
+	genreStmt              *sqlx.Stmt
+	authorStmt             *sqlx.Stmt
+	sequenceStmt           *sqlx.Stmt
+	lastInsertIDStmt       *sqlx.Stmt
+	insertGenreStmt        *sqlx.Stmt
+	insertAuthorStmt       *sqlx.Stmt
+	insertSequenceStmt     *sqlx.Stmt
+	insertBookStmt         *sqlx.Stmt
+	insertBookToGenreStmt  *sqlx.Stmt
+	insertBookToAuthorStmt *sqlx.Stmt
+	insertBookToTrStmt     *sqlx.Stmt
+	insertBookToSeqStmt    *sqlx.Stmt
+}
+
+func mustPreparex(tx *sqlx.Tx, sql string) *sqlx.Stmt {
+	stmt, err := tx.Preparex(sql)
+	if err != nil {
+		panic(err)
+	}
+	return stmt
+}
+
+func NewIndexer(jobs <-chan book) *Indexer {
+	tx := db.MustBegin()
+
+	genreStmt := mustPreparex(tx, "SELECT id FROM genres WHERE name = ?")
+	authorStmt := mustPreparex(tx, "SELECT id FROM authors WHERE last_name = ? AND first_name = ? AND middle_name = ? AND nickname = ?")
+	sequenceStmt := mustPreparex(tx, "SELECT id FROM sequences WHERE name = ?")
+	insertGenreStmt := mustPreparex(tx, "INSERT INTO genres (name, `desc`, meta) VALUES (?, '', '')")
+	insertAuthorStmt := mustPreparex(tx, "INSERT INTO authors (first_name, middle_name, last_name, nickname) VALUES (?, ?, ?, ?)")
+	insertSequenceStmt := mustPreparex(tx, "INSERT INTO sequences (name) VALUES (?)")
+	insertBookStmt := mustPreparex(tx, "INSERT INTO books (title, lang, archive, filename, offset, compressed_size, uncompressed_size, crc32) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+
+	var lastInsertIDStmt *sqlx.Stmt
+	var insertBookToGenreStmt *sqlx.Stmt
+	var insertBookToAuthorStmt *sqlx.Stmt
+	var insertBookToTrStmt *sqlx.Stmt
+	var insertBookToSeqStmt *sqlx.Stmt
+
+	//nolint:sqlclosecheck
+	if engine == engineMysql {
+		lastInsertIDStmt = mustPreparex(tx, "SELECT LAST_INSERT_ID()")
+		insertBookToGenreStmt = mustPreparex(tx, "INSERT IGNORE INTO book_genres (book_id, genre_id) VALUES (?, ?)")
+		insertBookToAuthorStmt = mustPreparex(tx, "INSERT IGNORE INTO book_authors (book_id, author_id) VALUES (?, ?)")
+		insertBookToTrStmt = mustPreparex(tx, "INSERT IGNORE INTO book_translators (book_id, author_id) VALUES (?, ?)")
+		insertBookToSeqStmt = mustPreparex(tx, "INSERT IGNORE INTO book_sequences (book_id, sequence_id, number) VALUES (?, ?, ?)")
+	} else {
+		lastInsertIDStmt = mustPreparex(tx, "SELECT last_insert_rowid()")
+		insertBookToGenreStmt = mustPreparex(tx, "INSERT OR IGNORE INTO book_genres (book_id, genre_id) VALUES (?, ?)")
+		insertBookToAuthorStmt = mustPreparex(tx, "INSERT OR IGNORE INTO book_authors (book_id, author_id) VALUES (?, ?)")
+		insertBookToTrStmt = mustPreparex(tx, "INSERT OR IGNORE INTO book_translators (book_id, author_id) VALUES (?, ?)")
+		insertBookToSeqStmt = mustPreparex(tx, "INSERT OR IGNORE INTO book_sequences (book_id, sequence_id, number) VALUES (?, ?, ?)")
+	}
+
+	d := &Indexer{
+		jobs:                   jobs,
+		done:                   make(chan bool),
+		tx:                     tx,
+		genreStmt:              genreStmt,
+		authorStmt:             authorStmt,
+		sequenceStmt:           sequenceStmt,
+		lastInsertIDStmt:       lastInsertIDStmt,
+		insertGenreStmt:        insertGenreStmt,
+		insertAuthorStmt:       insertAuthorStmt,
+		insertSequenceStmt:     insertSequenceStmt,
+		insertBookStmt:         insertBookStmt,
+		insertBookToGenreStmt:  insertBookToGenreStmt,
+		insertBookToAuthorStmt: insertBookToAuthorStmt,
+		insertBookToTrStmt:     insertBookToTrStmt,
+		insertBookToSeqStmt:    insertBookToSeqStmt,
+	}
+
+	go d.worker()
+	return d
+}
+
+func (d *Indexer) Done() <-chan bool { return d.done }
+
+//nolint:unparam
+func (d *Indexer) Close() error {
+	_ = d.genreStmt.Close()
+	_ = d.authorStmt.Close()
+	_ = d.sequenceStmt.Close()
+	_ = d.lastInsertIDStmt.Close()
+	_ = d.insertGenreStmt.Close()
+	_ = d.insertAuthorStmt.Close()
+	_ = d.insertSequenceStmt.Close()
+	_ = d.insertBookStmt.Close()
+	_ = d.insertBookToGenreStmt.Close()
+	_ = d.insertBookToAuthorStmt.Close()
+	_ = d.insertBookToTrStmt.Close()
+	_ = d.insertBookToSeqStmt.Close()
+
+	return nil
+}
+
 func buildTrigrams() {
 	// Make trigram indexes from the existing data.
 
@@ -62,7 +161,7 @@ func buildTrigrams() {
 	var authors []author
 	err := db.Select(&authors, "SELECT * FROM authors ORDER BY id")
 	if err != nil {
-		log.Fatal(err)
+		panic(err)
 	}
 	mAuthors := make(map[uint32][]trigram.T, len(authors))
 	for _, a := range authors {
@@ -73,6 +172,7 @@ func buildTrigrams() {
 		mAuthors[a.ID] = tt
 		trgmAuthorIndex.AddTrigrams(a.ID, tt)
 	}
+
 	// Sequences
 	type sequence struct {
 		Name string
@@ -81,7 +181,7 @@ func buildTrigrams() {
 	var sequences []sequence
 	err = db.Select(&sequences, "SELECT * FROM sequences ORDER BY id")
 	if err != nil {
-		log.Fatal(err)
+		panic(err)
 	}
 	mSequences := make(map[uint32][]trigram.T, len(sequences))
 	for _, s := range sequences {
@@ -89,6 +189,7 @@ func buildTrigrams() {
 		mSequences[s.ID] = tt
 		trgmSequenceIndex.AddTrigrams(s.ID, tt)
 	}
+
 	// Books
 	type book struct {
 		ID    uint32
@@ -97,8 +198,27 @@ func buildTrigrams() {
 	var books []book
 	err = db.Select(&books, "SELECT id, title FROM books ORDER BY id")
 	if err != nil {
-		log.Fatal(err)
+		panic(err)
 	}
+
+	authorsStmt, err := db.Preparex("SELECT author_id FROM book_authors WHERE book_id = ? ORDER BY author_id")
+	if err != nil {
+		panic(err)
+	}
+	defer authorsStmt.Close()
+
+	translatorsStmt, err := db.Preparex("SELECT author_id FROM book_translators WHERE book_id = ? ORDER BY author_id")
+	if err != nil {
+		panic(err)
+	}
+	defer translatorsStmt.Close()
+
+	sequencesStmt, err := db.Preparex("SELECT sequence_id FROM book_sequences WHERE book_id = ? ORDER BY sequence_id")
+	if err != nil {
+		panic(err)
+	}
+	defer sequencesStmt.Close()
+
 	for _, b := range books {
 		trgmBookIndex.Add(b.ID, b.Title)
 
@@ -106,25 +226,25 @@ func buildTrigrams() {
 		var translatorIDs []uint32
 		var sequenceIDs []uint32
 
-		err := db.Select(&authorIDs, "SELECT author_id FROM book_authors WHERE book_id = ? ORDER BY author_id", b.ID)
+		err := authorsStmt.Select(&authorIDs, b.ID)
 		if err != nil {
-			log.Fatal(err)
+			panic(err)
 		}
 		for _, id := range authorIDs {
 			trgmBookIndex.AddTrigrams(b.ID, mAuthors[id])
 		}
 
-		err = db.Select(&translatorIDs, "SELECT author_id FROM book_translators WHERE book_id = ? ORDER BY author_id", b.ID)
+		err = translatorsStmt.Select(&translatorIDs, b.ID)
 		if err != nil {
-			log.Fatal(err)
+			panic(err)
 		}
 		for _, id := range translatorIDs {
 			trgmBookIndex.AddTrigrams(b.ID, mAuthors[id])
 		}
 
-		err = db.Select(&sequenceIDs, "SELECT sequence_id FROM book_sequences WHERE book_id = ? ORDER BY sequence_id", b.ID)
+		err = sequencesStmt.Select(&sequenceIDs, b.ID)
 		if err != nil {
-			log.Fatal(err)
+			panic(err)
 		}
 		for _, id := range sequenceIDs {
 			trgmBookIndex.AddTrigrams(b.ID, mSequences[id])
@@ -183,11 +303,11 @@ func initDB() {
 	}
 }
 
-func insertWorker(tx *sqlx.Tx, books <-chan book, done chan<- bool) {
-	defer close(done)
+func (d *Indexer) worker() {
+	defer close(d.done)
 
-	for book := range books {
-		err := indexBook(tx, book)
+	for book := range d.jobs {
+		err := d.indexBook(book)
 		if err != nil {
 			if err == ErrAlreadyIndexed {
 				log.Printf("%s/%s: already indexed", book.Archive, book.Filename)
@@ -197,84 +317,67 @@ func insertWorker(tx *sqlx.Tx, books <-chan book, done chan<- bool) {
 		}
 	}
 
-	err := tx.Commit()
+	err := d.tx.Commit()
 	if err != nil {
 		log.Printf("Commit failed: %v", err)
-		if err2 := tx.Rollback(); err2 != nil {
+		if err2 := d.tx.Rollback(); err2 != nil {
 			log.Printf("Rollback failed: %v", err2)
 		}
 	}
 }
 
-func startInsertWorker() (chan<- book, <-chan bool) {
-	tx := db.MustBegin()
-
-	jobs := make(chan book, *parallel)
-	done := make(chan bool)
-	go insertWorker(tx, jobs, done)
-
-	return jobs, done
-}
-
-func lastInsertID(tx *sqlx.Tx) (id uint32, err error) {
-	if engine == engineMysql {
-		err = tx.Get(&id, "SELECT LAST_INSERT_ID();")
-	} else if engine == engineSqlite {
-		err = tx.Get(&id, "SELECT last_insert_rowid()")
-	}
+func (d *Indexer) lastInsertID() (id uint32, err error) {
+	err = d.lastInsertIDStmt.Get(&id)
 	return
 }
 
-func getOrInsertGenre(tx *sqlx.Tx, g string) (id uint32, inserted bool, err error) {
-	err = tx.Get(&id, "SELECT id FROM genres WHERE name = ?", g)
+func (d *Indexer) getOrInsertGenre(g string) (id uint32, inserted bool, err error) {
+	err = d.genreStmt.Get(&id, g)
 	if err != sql.ErrNoRows {
 		return
 	}
 
-	_, err = tx.Exec("INSERT INTO genres (name, `desc`, meta) VALUES (?, '', '')", g)
+	_, err = d.insertGenreStmt.Exec(g)
 	if err != nil {
 		return
 	}
 
-	id, err = lastInsertID(tx)
+	id, err = d.lastInsertID()
 	return id, err == nil, err
 }
 
-func getOrInsertAuthor(tx *sqlx.Tx, a author) (id uint32, inserted bool, err error) {
-	err = tx.Get(&id, "SELECT id FROM authors WHERE last_name = ? AND first_name = ? AND middle_name = ? AND nickname = ?",
-		a.LastName, a.FirstName, a.MiddleName, a.Nickname)
+func (d *Indexer) getOrInsertAuthor(a author) (id uint32, inserted bool, err error) {
+	err = d.authorStmt.Get(&id, a.LastName, a.FirstName, a.MiddleName, a.Nickname)
 	if err != sql.ErrNoRows {
 		return
 	}
 
-	_, err = tx.Exec("INSERT INTO authors (first_name, middle_name, last_name, nickname) VALUES (?, ?, ?, ?)",
-		a.FirstName, a.MiddleName, a.LastName, a.Nickname)
+	_, err = d.insertAuthorStmt.Exec(a.FirstName, a.MiddleName, a.LastName, a.Nickname)
 	if err != nil {
 		return
 	}
 
-	id, err = lastInsertID(tx)
+	id, err = d.lastInsertID()
 	return id, err == nil, err
 }
 
-func getOrInsertSequence(tx *sqlx.Tx, name string) (id uint32, inserted bool, err error) {
-	err = tx.Get(&id, "SELECT id FROM sequences WHERE name = ?", name)
+func (d *Indexer) getOrInsertSequence(name string) (id uint32, inserted bool, err error) {
+	err = d.sequenceStmt.Get(&id, name)
 	if err != sql.ErrNoRows {
 		return
 	}
 
-	_, err = tx.Exec("INSERT INTO sequences (name) VALUES (?)", name)
+	_, err = d.insertSequenceStmt.Exec(name)
 	if err != nil {
 		return
 	}
 
-	id, err = lastInsertID(tx)
+	id, err = d.lastInsertID()
 	return id, err == nil, err
 }
 
-func indexBook(tx *sqlx.Tx, b book) error {
-	_, err := tx.Exec("INSERT INTO books (title, lang, archive, filename, offset, compressed_size, uncompressed_size, crc32) VALUES (?, ?, ?, ?, ?, ?, ?, ?);",
-		b.Title, b.Lang, b.Archive, b.Filename, b.Offset, b.CompressedSize, b.UncompressedSize, b.CRC32)
+func (d *Indexer) indexBook(b book) error {
+	_, err := d.insertBookStmt.Exec(b.Title, b.Lang, b.Archive, b.Filename, b.Offset, b.CompressedSize, b.UncompressedSize, b.CRC32)
 	if err != nil {
 		if engine == engineMysql {
 			if sqlErr, ok := err.(*mysql.MySQLError); ok && sqlErr.Number == 1062 {
@@ -288,7 +391,7 @@ func indexBook(tx *sqlx.Tx, b book) error {
 		return err
 	}
 
-	bookID, err := lastInsertID(tx)
+	bookID, err := d.lastInsertID()
 	if err != nil {
 		return err
 	}
@@ -296,32 +399,24 @@ func indexBook(tx *sqlx.Tx, b book) error {
 	var trigrams []trigram.T
 
 	for _, g := range b.Genres {
-		genreID, _, err := getOrInsertGenre(tx, g.Name)
+		genreID, _, err := d.getOrInsertGenre(g.Name)
 		if err != nil {
 			return err
 		}
 
-		if engine == engineMysql {
-			_, err = tx.Exec("INSERT IGNORE INTO book_genres (book_id, genre_id) VALUES (?, ?)", bookID, genreID)
-		} else if engine == engineSqlite {
-			_, err = tx.Exec("INSERT OR IGNORE INTO book_genres (book_id, genre_id) VALUES (?, ?)", bookID, genreID)
-		}
+		_, err = d.insertBookToGenreStmt.Exec(bookID, genreID)
 		if err != nil {
 			return err
 		}
 	}
 
 	for _, a := range b.Authors {
-		authorID, inserted, err := getOrInsertAuthor(tx, a)
+		authorID, inserted, err := d.getOrInsertAuthor(a)
 		if err != nil {
 			return err
 		}
 
-		if engine == engineMysql {
-			_, err = tx.Exec("INSERT IGNORE INTO book_authors (book_id, author_id) VALUES (?, ?)", bookID, authorID)
-		} else if engine == engineSqlite {
-			_, err = tx.Exec("INSERT OR IGNORE INTO book_authors (book_id, author_id) VALUES (?, ?)", bookID, authorID)
-		}
+		_, err = d.insertBookToAuthorStmt.Exec(bookID, authorID)
 		if err != nil {
 			return err
 		}
@@ -336,16 +431,12 @@ func indexBook(tx *sqlx.Tx, b book) error {
 	}
 
 	for _, a := range b.Translators {
-		authorID, inserted, err := getOrInsertAuthor(tx, a)
+		authorID, inserted, err := d.getOrInsertAuthor(a)
 		if err != nil {
 			return err
 		}
 
-		if engine == engineMysql {
-			_, err = tx.Exec("INSERT IGNORE INTO book_translators (book_id, author_id) VALUES (?, ?)", bookID, authorID)
-		} else if engine == engineSqlite {
-			_, err = tx.Exec("INSERT OR IGNORE INTO book_translators (book_id, author_id) VALUES (?, ?)", bookID, authorID)
-		}
+		_, err = d.insertBookToTrStmt.Exec(bookID, authorID)
 		if err != nil {
 			return err
 		}
@@ -360,16 +451,12 @@ func indexBook(tx *sqlx.Tx, b book) error {
 	}
 
 	for _, s := range b.Sequences {
-		seqID, inserted, err := getOrInsertSequence(tx, s.Name)
+		seqID, inserted, err := d.getOrInsertSequence(s.Name)
 		if err != nil {
 			return err
 		}
 
-		if engine == engineMysql {
-			_, err = tx.Exec("INSERT IGNORE INTO book_sequences (book_id, sequence_id, number) VALUES (?, ?, ?)", bookID, seqID, s.Number)
-		} else if engine == engineSqlite {
-			_, err = tx.Exec("INSERT OR IGNORE INTO book_sequences (book_id, sequence_id, number) VALUES (?, ?, ?)", bookID, seqID, s.Number)
-		}
+		_, err = d.insertBookToSeqStmt.Exec(bookID, seqID, s.Number)
 		if err != nil {
 			return err
 		}

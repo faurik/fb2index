@@ -26,13 +26,13 @@ var (
 )
 
 func Search(query string) (authors []author, sequences []sequence, books []book, err error) {
-	trgm := trigram.Extract(query)
-	authorIDs := trgmAuthorIndex.QueryTrigrams(trgm)
-	sequenceIDs := trgmSequenceIndex.QueryTrigrams(trgm)
-	bookIDs := trgmBookIndex.QueryTrigrams(trgm)
-
 	switch indexer {
 	case indexerInternal:
+		trgm := trigram.Extract(query)
+		authorIDs := trgmAuthorIndex.QueryTrigrams(trgm)
+		sequenceIDs := trgmSequenceIndex.QueryTrigrams(trgm)
+		bookIDs := trgmBookIndex.QueryTrigrams(trgm)
+
 		if len(authorIDs) > 0 {
 			authors = make([]author, 0, len(authorIDs))
 		}

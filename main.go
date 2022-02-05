@@ -86,11 +86,12 @@ func main() {
 	}
 
 	initDB()
-	ch, done := startInsertWorker()
+	jobs := make(chan book, *parallel)
+	indexer := NewIndexer(jobs)
 
 	index := func(name string) {
 		start := time.Now()
-		err := indexZIP(name, ch)
+		err := indexZIP(name, jobs)
 		if err != nil {
 			log.Printf("%s: open: %v", name, err)
 		} else {
@@ -125,8 +126,8 @@ func main() {
 		index(path)
 	}
 
-	close(ch)
-	<-done
+	close(jobs)
+	<-indexer.Done()
 
 	log.Printf("Indexed %d file(s) in %v", indexed, time.Since(start))
 	log.Printf("Server listening on %s", *addr)
