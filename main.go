@@ -15,8 +15,8 @@ package main
 
 import (
 	"flag"
-	"log"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -66,9 +66,9 @@ func walker(index func(string)) filepath.WalkFunc {
 
 func main() {
 	flag.Usage = func() {
-	    w := flag.CommandLine.Output()
-	    fmt.Fprintf(w, "Usage: fb2index [options] [file1 file2 ... fileN]\n")
-	    flag.PrintDefaults()
+		w := flag.CommandLine.Output()
+		fmt.Fprintf(w, "Usage: fb2index [options] [file1 file2 ... fileN]\n")
+		flag.PrintDefaults()
 	}
 	log.SetFlags(0)
 	flag.Parse()
@@ -77,11 +77,11 @@ func main() {
 	}
 
 	if *indexerVariant == "like" {
-	    indexer = indexer_like
+		indexer = indexer_like
 	} else if *indexerVariant == "fulltext" {
-	    indexer = indexer_fulltext
+		indexer = indexer_fulltext
 	} else {
-	    indexer = indexer_internal
+		indexer = indexer_internal
 	}
 
 	initDB()

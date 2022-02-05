@@ -18,11 +18,11 @@ import "sort"
 func bookGenres(id uint32) ([]genre, error) {
 	var ge []genre
 	err := db.Select(&ge, "SELECT id, name, `desc` "+
-				 " FROM book_genres bg, genres g"+
-				" WHERE bg.genre_id = g.id"+
-				  " AND bg.book_id = ?"+
-			     " ORDER BY `desc`"+
-				"", id)
+		" FROM book_genres bg, genres g"+
+		" WHERE bg.genre_id = g.id"+
+		" AND bg.book_id = ?"+
+		" ORDER BY `desc`"+
+		"", id)
 	return ge, err
 }
 
@@ -251,7 +251,6 @@ func BookByID(id uint32) (*book, error) {
 			     FROM books
 			    WHERE id = ?
 				`, id)
-
 	if err != nil {
 		return nil, err
 	}
