@@ -506,7 +506,7 @@ func (b *book) HTML() (string, error) {
 		switch tok := tok.(type) {
 		case xml.StartElement:
 			switch tok.Name.Local {
-			case "description":
+			case "description", "stylesheet":
 				err := skip(d, tok.Name)
 				if err != nil {
 					return "", err
