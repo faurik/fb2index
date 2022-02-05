@@ -128,6 +128,7 @@ func main() {
 
 	close(jobs)
 	<-indexer.Done()
+	_ = indexer.Close()
 
 	log.Printf("Indexed %d file(s) in %v", indexed, time.Since(start))
 	log.Printf("Server listening on %s", *addr)
