@@ -18,13 +18,13 @@ func updateAuthorWithBookCount(a *author) error {
 	err := db.Get(&count, `SELECT COUNT(book_id) FROM (
 					SELECT book_id, author_id
 					  FROM book_authors
-					 WHERE author_id = $1
+					 WHERE author_id = ?
 					 UNION
 					SELECT book_id, author_id
 					  FROM book_translators
-					 WHERE author_id = $1
-				)
-				`, a.ID)
+					 WHERE author_id = ?
+				) as authorQuery
+				`, a.ID, a.ID)
 	if err != nil {
 		return err
 	}

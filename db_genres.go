@@ -41,9 +41,9 @@ func updateGenresWithBookCounts(genres []genre) error {
 
 func Genres() ([]genre, error) {
 	var genres []genre
-	err := db.Select(&genres, `SELECT id, name, desc, meta
-				    FROM genres
-				ORDER BY meta, desc, name`)
+	err := db.Select(&genres, "SELECT id, name, `desc`, meta"+
+		" FROM genres"+
+		" ORDER BY meta, `desc`, name")
 	if err != nil {
 		return nil, err
 	}

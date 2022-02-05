@@ -15,6 +15,7 @@ package main
 
 import (
 	"flag"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -24,8 +25,8 @@ import (
 )
 
 var (
-	dataSource = flag.String("db", "file::memory:?cache=shared", "SQLite database")
-	addr       = flag.String("http", "127.0.0.1:8080", "HTTP service address")
+	dataSource = flag.String("db", "file::memory:?cache=shared", "SQLite/MySql database. See README.ru.md for details")
+	addr       = flag.String("http", "127.0.0.1:8080", "HTTP service [address][:port]")
 	recursive  = flag.Bool("r", false, "Recursively search for .zip files")
 	parallel   = flag.Int("j", runtime.NumCPU(), "Number of parallel jobs")
 	languages  = flag.String("l", "", "Comma-separated languages (default: all)")
@@ -35,6 +36,8 @@ var (
 	sequencesPerPage = flag.Int("spp", 50, "Sequences per page")
 
 	cssPath = flag.String("css", "", "Use CSS file")
+
+	indexerVariant = flag.String("indexer", "internal", "How search works. Possible value: internal, like")
 
 	allowedLanguages []string
 
@@ -62,18 +65,33 @@ func walker(index func(string)) filepath.WalkFunc {
 }
 
 func main() {
+	flag.Usage = func() {
+		w := flag.CommandLine.Output()
+		fmt.Fprintf(w, "Usage: fb2index [options] [file1 file2 ... fileN]\n")
+		flag.PrintDefaults()
+	}
 	log.SetFlags(0)
 	flag.Parse()
 	if *languages != "" {
 		allowedLanguages = strings.Split(*languages, ",")
 	}
 
+	switch *indexerVariant {
+	case "like":
+		indexer = indexerLike
+	case "fulltext":
+		indexer = indexerFulltext
+	default:
+		indexer = indexerInternal
+	}
+
 	initDB()
-	ch, done := startInsertWorker()
+	jobs := make(chan book, *parallel)
+	indexer := NewIndexer(jobs)
 
 	index := func(name string) {
 		start := time.Now()
-		err := indexZIP(name, ch)
+		err := indexZIP(name, jobs)
 		if err != nil {
 			log.Printf("%s: open: %v", name, err)
 		} else {
@@ -108,8 +126,8 @@ func main() {
 		index(path)
 	}
 
-	close(ch)
-	<-done
+	close(jobs)
+	<-indexer.Done()
 
 	log.Printf("Indexed %d file(s) in %v", indexed, time.Since(start))
 	log.Printf("Server listening on %s", *addr)

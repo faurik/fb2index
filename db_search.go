@@ -13,7 +13,11 @@
 
 package main
 
-import "gitlab.com/opennota/fb2index/trigram"
+import (
+	"log"
+
+	"gitlab.com/opennota/fb2index/trigram"
+)
 
 var (
 	trgmAuthorIndex   = trigram.NewIndex()
@@ -22,46 +26,143 @@ var (
 )
 
 func Search(query string) (authors []author, sequences []sequence, books []book, err error) {
-	trgm := trigram.Extract(query)
-	authorIDs := trgmAuthorIndex.QueryTrigrams(trgm)
-	sequenceIDs := trgmSequenceIndex.QueryTrigrams(trgm)
-	bookIDs := trgmBookIndex.QueryTrigrams(trgm)
+	switch indexer {
+	case indexerInternal:
+		trgm := trigram.Extract(query)
+		authorIDs := trgmAuthorIndex.QueryTrigrams(trgm)
+		sequenceIDs := trgmSequenceIndex.QueryTrigrams(trgm)
+		bookIDs := trgmBookIndex.QueryTrigrams(trgm)
 
-	if len(authorIDs) > 0 {
-		authors = make([]author, 0, len(authorIDs))
-	}
-	if len(sequenceIDs) > 0 {
-		sequences = make([]sequence, 0, len(sequenceIDs))
-	}
-	if len(bookIDs) > 0 {
-		books = make([]book, 0, len(bookIDs))
-	}
-
-	for _, id := range authorIDs {
-		a, err := AuthorByID(id)
-		if err != nil {
-			return nil, nil, nil, err
+		if len(authorIDs) > 0 {
+			authors = make([]author, 0, len(authorIDs))
+		}
+		if len(sequenceIDs) > 0 {
+			sequences = make([]sequence, 0, len(sequenceIDs))
+		}
+		if len(bookIDs) > 0 {
+			books = make([]book, 0, len(bookIDs))
 		}
 
-		authors = append(authors, *a)
-	}
+		for _, id := range authorIDs {
+			a, err := AuthorByID(id)
+			if err != nil {
+				return nil, nil, nil, err
+			}
 
-	for _, id := range sequenceIDs {
-		s, err := SequenceByID(id)
-		if err != nil {
-			return nil, nil, nil, err
+			authors = append(authors, *a)
 		}
 
-		sequences = append(sequences, *s)
-	}
+		for _, id := range sequenceIDs {
+			s, err := SequenceByID(id)
+			if err != nil {
+				return nil, nil, nil, err
+			}
 
-	for _, id := range bookIDs {
-		b, err := BookByID(id)
-		if err != nil {
-			return nil, nil, nil, err
+			sequences = append(sequences, *s)
 		}
 
-		books = append(books, *b)
+		for _, id := range bookIDs {
+			b, err := BookByID(id)
+			if err != nil {
+				return nil, nil, nil, err
+			}
+
+			books = append(books, *b)
+		}
+
+	case indexerLike:
+		var authorsList []author
+		err := db.Select(&authorsList, `	SELECT 
+					    id, first_name, middle_name, last_name, nickname 
+					FROM 
+					    authors 
+					WHERE 
+					    first_name LIKE ? OR
+					    middle_name LIKE ? OR
+					    last_name LIKE ? OR
+					    nickname LIKE ?
+					ORDER BY id`,
+			"%"+query+"%",
+			"%"+query+"%",
+			"%"+query+"%",
+			"%"+query+"%")
+		if err != nil {
+			log.Fatal(err)
+		}
+		authors = authorsList
+
+		var sequenceList []sequence
+		err = db.Select(&sequenceList, `SELECT 
+					    id, name 
+					FROM 
+					    sequences 
+					WHERE
+					    name LIKE ?
+					ORDER BY id`, "%"+query+"%")
+		if err != nil {
+			log.Fatal(err)
+		}
+		sequences = sequenceList
+
+		var booksList []book
+		err = db.Select(&booksList, `SELECT 
+					    id, title 
+					FROM 
+					    books 
+					WHERE
+					    title LIKE ?
+					ORDER BY id`, "%"+query+"%")
+		if err != nil {
+			log.Fatal(err)
+		}
+
+		var complexBooksList []book
+		for _, b := range booksList {
+			var bookAuthors []author
+			err := db.Select(&bookAuthors, `SELECT 
+						authors.id, authors.first_name, authors.middle_name, authors.last_name, authors.nickname 
+					    FROM 
+						authors, book_authors
+					    WHERE 
+						book_authors.book_id = ? AND book_authors.author_id = authors.id 
+					    ORDER BY book_authors.author_id`, b.ID)
+			if err != nil {
+				log.Fatal(err)
+			}
+			b.Authors = bookAuthors
+
+			var bookTranslators []author
+			err = db.Select(&bookTranslators, `SELECT 
+						    authors.id, authors.first_name, authors.middle_name, authors.last_name, authors.nickname 
+						FROM 
+						    authors, book_translators 
+						WHERE 
+						    book_translators.book_id = ? AND book_translators.author_id = authors.id 
+						ORDER BY book_translators.author_id`, b.ID)
+			if err != nil {
+				log.Fatal(err)
+			}
+			b.Translators = bookTranslators
+
+			var bookSequences []sequence
+			err = db.Select(&bookSequences, `SELECT 
+						    sequences.id, sequences.name 
+						FROM 
+						    sequences, book_sequences 
+						WHERE 
+						    book_sequences.book_id = ? AND book_sequences.sequence_id = sequences.id
+						ORDER BY sequence_id`, b.ID)
+			if err != nil {
+				log.Fatal(err)
+			}
+			b.Sequences = bookSequences
+
+			complexBooksList = append(complexBooksList, b)
+		}
+
+		books = complexBooksList
+
+	case indexerFulltext:
 	}
 
 	return authors, sequences, books, nil
