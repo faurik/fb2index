@@ -34,14 +34,15 @@ var (
 
 	ErrNoRows         = sql.ErrNoRows
 	ErrAlreadyIndexed = errors.New("already indexed")
-	engine            int
-	engine_sqlite     = 0o0
-	engine_mysql      = 0o1
 
-	indexer          int
-	indexer_internal = 10
-	indexer_like     = 11
-	indexer_fulltext = 12
+	engine       int
+	engineSqlite = 0
+	engineMysql  = 1
+
+	indexer         int
+	indexerInternal = 10
+	indexerLike     = 11
+	indexerFulltext = 12
 )
 
 func populateSqliteSchema() {
@@ -425,23 +426,9 @@ func buildTrigrams() {
 	}
 }
 
-func substr(s string, start, end int) string {
-	counter, startIdx := 0, 0
-	for i := range s {
-		if counter == start {
-			startIdx = i
-		}
-		if counter == end {
-			return s[startIdx:i]
-		}
-		counter++
-	}
-	return s[startIdx:]
-}
-
 func initDB() {
 	if *dataSource == "mysql" {
-		engine = engine_mysql
+		engine = engineMysql
 		mysqlIni, err := ini.Load("mysql.ini")
 		if err != nil {
 			panic(err)
@@ -457,11 +444,12 @@ func initDB() {
 		if port != "" {
 			host = fmt.Sprintf("%s:%s", host, port)
 		}
-		if tls == 0 {
+		switch tls {
+		case 0:
 			tlsSwitch = ""
-		} else if tls == 1 {
+		case 1:
 			tlsSwitch = "tls=true"
-		} else if tls == 2 {
+		case 2:
 			tlsSwitch = "tls=skip-verify"
 		}
 
@@ -474,16 +462,14 @@ func initDB() {
 		ldb.SetMaxOpenConns(10)
 		ldb.SetMaxIdleConns(10)
 		db = ldb
-
-		//	    defer db.Close()
 	} else {
-		engine = engine_sqlite
+		engine = engineSqlite
 		ldb := sqlx.MustConnect("sqlite", *dataSource)
 		db = ldb
 		populateSqliteSchema()
 	}
 
-	if indexer == indexer_internal {
+	if indexer == indexerInternal {
 		buildTrigrams()
 	}
 }
@@ -522,9 +508,9 @@ func startInsertWorker() (chan<- book, <-chan bool) {
 }
 
 func lastInsertID(tx *sqlx.Tx) (id uint32, err error) {
-	if engine == engine_mysql {
+	if engine == engineMysql {
 		err = tx.Get(&id, "SELECT LAST_INSERT_ID();")
-	} else if engine == engine_sqlite {
+	} else if engine == engineSqlite {
 		err = tx.Get(&id, "SELECT last_insert_rowid()")
 	}
 	return
@@ -581,7 +567,7 @@ func indexBook(tx *sqlx.Tx, b book) error {
 	_, err := tx.Exec("INSERT INTO books (title, lang, archive, filename, offset, compressed_size, uncompressed_size, crc32) VALUES (?, ?, ?, ?, ?, ?, ?, ?);",
 		b.Title, b.Lang, b.Archive, b.Filename, b.Offset, b.CompressedSize, b.UncompressedSize, b.CRC32)
 	if err != nil {
-		if engine == engine_mysql {
+		if engine == engineMysql {
 			if sqlErr, ok := err.(*mysql.MySQLError); ok && sqlErr.Number == 1062 {
 				return ErrAlreadyIndexed
 			}
@@ -606,9 +592,9 @@ func indexBook(tx *sqlx.Tx, b book) error {
 			return err
 		}
 
-		if engine == engine_mysql {
+		if engine == engineMysql {
 			_, err = tx.Exec("INSERT IGNORE INTO book_genres (book_id, genre_id) VALUES (?, ?)", bookID, genreID)
-		} else if engine == engine_sqlite {
+		} else if engine == engineSqlite {
 			_, err = tx.Exec("INSERT OR IGNORE INTO book_genres (book_id, genre_id) VALUES (?, ?)", bookID, genreID)
 		}
 		if err != nil {
@@ -622,9 +608,9 @@ func indexBook(tx *sqlx.Tx, b book) error {
 			return err
 		}
 
-		if engine == engine_mysql {
+		if engine == engineMysql {
 			_, err = tx.Exec("INSERT IGNORE INTO book_authors (book_id, author_id) VALUES (?, ?)", bookID, authorID)
-		} else if engine == engine_sqlite {
+		} else if engine == engineSqlite {
 			_, err = tx.Exec("INSERT OR IGNORE INTO book_authors (book_id, author_id) VALUES (?, ?)", bookID, authorID)
 		}
 		if err != nil {
@@ -646,9 +632,9 @@ func indexBook(tx *sqlx.Tx, b book) error {
 			return err
 		}
 
-		if engine == engine_mysql {
+		if engine == engineMysql {
 			_, err = tx.Exec("INSERT IGNORE INTO book_translators (book_id, author_id) VALUES (?, ?)", bookID, authorID)
-		} else if engine == engine_sqlite {
+		} else if engine == engineSqlite {
 			_, err = tx.Exec("INSERT OR IGNORE INTO book_translators (book_id, author_id) VALUES (?, ?)", bookID, authorID)
 		}
 		if err != nil {
@@ -670,9 +656,9 @@ func indexBook(tx *sqlx.Tx, b book) error {
 			return err
 		}
 
-		if engine == engine_mysql {
+		if engine == engineMysql {
 			_, err = tx.Exec("INSERT IGNORE INTO book_sequences (book_id, sequence_id, number) VALUES (?, ?, ?)", bookID, seqID, s.Number)
-		} else if engine == engine_sqlite {
+		} else if engine == engineSqlite {
 			_, err = tx.Exec("INSERT OR IGNORE INTO book_sequences (book_id, sequence_id, number) VALUES (?, ?, ?)", bookID, seqID, s.Number)
 		}
 		if err != nil {

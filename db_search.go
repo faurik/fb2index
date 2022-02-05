@@ -31,7 +31,8 @@ func Search(query string) (authors []author, sequences []sequence, books []book,
 	sequenceIDs := trgmSequenceIndex.QueryTrigrams(trgm)
 	bookIDs := trgmBookIndex.QueryTrigrams(trgm)
 
-	if indexer == indexer_internal {
+	switch indexer {
+	case indexerInternal:
 		if len(authorIDs) > 0 {
 			authors = make([]author, 0, len(authorIDs))
 		}
@@ -68,7 +69,8 @@ func Search(query string) (authors []author, sequences []sequence, books []book,
 
 			books = append(books, *b)
 		}
-	} else if indexer == indexer_like {
+
+	case indexerLike:
 		var authorsList []author
 		err := db.Select(&authorsList, `	SELECT 
 					    id, first_name, middle_name, last_name, nickname 
@@ -160,7 +162,7 @@ func Search(query string) (authors []author, sequences []sequence, books []book,
 
 		books = complexBooksList
 
-	} else if indexer == indexer_fulltext {
+	case indexerFulltext:
 	}
 
 	return authors, sequences, books, nil

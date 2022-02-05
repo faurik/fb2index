@@ -76,12 +76,13 @@ func main() {
 		allowedLanguages = strings.Split(*languages, ",")
 	}
 
-	if *indexerVariant == "like" {
-		indexer = indexer_like
-	} else if *indexerVariant == "fulltext" {
-		indexer = indexer_fulltext
-	} else {
-		indexer = indexer_internal
+	switch *indexerVariant {
+	case "like":
+		indexer = indexerLike
+	case "fulltext":
+		indexer = indexerFulltext
+	default:
+		indexer = indexerInternal
 	}
 
 	initDB()
