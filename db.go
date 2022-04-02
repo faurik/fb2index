@@ -16,9 +16,11 @@ package main
 import (
 	"database/sql"
 	_ "embed"
+	"encoding/gob"
 	"errors"
 	"fmt"
 	"log"
+	"os"
 	"time"
 
 	mysql "github.com/go-sql-driver/mysql"
@@ -39,7 +41,7 @@ var (
 	engineSqlite = 0
 	engineMysql  = 1
 
-	indexer         int
+	indexerType     int
 	indexerInternal = 10
 	indexerLike     = 11
 	indexerFulltext = 12
@@ -61,6 +63,12 @@ type Indexer struct {
 	insertBookToAuthorStmt *sqlx.Stmt
 	insertBookToTrStmt     *sqlx.Stmt
 	insertBookToSeqStmt    *sqlx.Stmt
+}
+
+type TrigramIndexFile struct {
+	AuthorIndex   trigram.Index
+	SequenceIndex trigram.Index
+	BookIndex     trigram.Index
 }
 
 func mustPreparex(tx *sqlx.Tx, sql string) *sqlx.Stmt {
@@ -298,9 +306,60 @@ func initDB() {
 		db.MustExec(sqliteSchema)
 	}
 
-	if indexer == indexerInternal {
-		buildTrigrams()
+	if indexerType == indexerInternal {
+		if *indexFile != "" {
+			if _, err := os.Stat(*indexFile); os.IsNotExist(err) {
+				buildTrigrams()
+				if err := saveTrigrams(); err != nil {
+					log.Printf("Error saving index: %v", err)
+				}
+			} else {
+				if err := loadTrigrams(); err != nil {
+					log.Printf("Error loading index: %v; rebuilding from scratch...", err)
+					buildTrigrams()
+				}
+			}
+		} else {
+			buildTrigrams()
+		}
 	}
+}
+
+func saveTrigrams() error {
+	f, err := os.Create(*indexFile)
+	if err != nil {
+		return fmt.Errorf("can't create file %s to save index to: %w", *indexFile, err)
+	}
+	defer f.Close()
+	enc := gob.NewEncoder(f)
+	idx := TrigramIndexFile{
+		AuthorIndex:   trgmAuthorIndex,
+		SequenceIndex: trgmSequenceIndex,
+		BookIndex:     trgmBookIndex,
+	}
+	err = enc.Encode(idx)
+	if err != nil {
+		return fmt.Errorf("can't encode index to file %s: %w", *indexFile, err)
+	}
+	return nil
+}
+
+func loadTrigrams() error {
+	f, err := os.Open(*indexFile)
+	if err != nil {
+		return fmt.Errorf("can't open file %s to load index from: %w", *indexFile, err)
+	}
+	defer f.Close()
+	dec := gob.NewDecoder(f)
+	var idx TrigramIndexFile
+	err = dec.Decode(&idx)
+	if err != nil {
+		return fmt.Errorf("can't decode index from file %s: %w", *indexFile, err)
+	}
+	trgmAuthorIndex = idx.AuthorIndex
+	trgmSequenceIndex = idx.SequenceIndex
+	trgmBookIndex = idx.BookIndex
+	return nil
 }
 
 func (d *Indexer) worker() {
