@@ -26,7 +26,7 @@ var (
 )
 
 func Search(query string) (authors []author, sequences []sequence, books []book, err error) {
-	switch indexer {
+	switch indexerType {
 	case indexerInternal:
 		trgm := trigram.Extract(query)
 		authorIDs := trgmAuthorIndex.QueryTrigrams(trgm)
