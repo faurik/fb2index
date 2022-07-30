@@ -22,6 +22,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"golang.org/x/text/language"
 )
 
 var (
@@ -84,6 +86,11 @@ func main() {
 		indexerType = indexerFulltext
 	default:
 		indexerType = indexerInternal
+	}
+
+	var err error
+	if i18nBundle, err = NewBundle(language.Russian); err != nil {
+		log.Fatalln("failed to load i18n bundle:", err)
 	}
 
 	initDB()

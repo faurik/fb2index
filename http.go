@@ -25,6 +25,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"golang.org/x/text/language"
 )
 
 var rImageName = regexp.MustCompile(`^(\d+)_(\d+)\.(?:jpg|jpeg|png|gif)$`)
@@ -83,6 +85,13 @@ func ID(r *http.Request) uint32 {
 	return uint32(id)
 }
 
+func langFromRequest(r *http.Request) language.Tag {
+	lang, _ := r.Cookie("lang")
+	accept := r.Header.Get("Accept-Language")
+	tag, _ := language.MatchStrings(i18nBundle.Matcher(), lang.String(), accept)
+	return tag
+}
+
 func indexHandler(w http.ResponseWriter, r *http.Request) {
 	bookHandler(w, r)
 }
@@ -104,6 +113,8 @@ func bookDownload(w http.ResponseWriter, b *book) error {
 }
 
 func bookHandler(w http.ResponseWriter, r *http.Request) {
+	localizer := NewLocalizer(i18nBundle, langFromRequest(r))
+
 	if id := ID(r); id > 0 {
 		switch r.FormValue("action") {
 		case "read":
@@ -124,9 +135,11 @@ func bookHandler(w http.ResponseWriter, r *http.Request) {
 			}
 
 			err = executeTemplate(w, "book_read", struct {
+				I18n *Localizer
 				Book *book
 				HTML template.HTML
 			}{
+				localizer,
 				b,
 				template.HTML(html), //nolint:gosec
 			})
@@ -162,11 +175,13 @@ func bookHandler(w http.ResponseWriter, r *http.Request) {
 			}
 
 			err = executeTemplate(w, "book", struct {
+				I18n     *Localizer
 				Book     *book
 				Ann      template.HTML
 				Cover    string
 				Language string
 			}{
+				localizer,
 				b,
 				template.HTML(ann), //nolint:gosec
 				cover,
@@ -194,10 +209,12 @@ func bookHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	err = executeTemplate(w, "book_index", struct {
+		I18n       *Localizer
 		Books      []book
 		PageNumber int
 		TotalPages int
 	}{
+		localizer,
 		books,
 		page,
 		totalPages,
@@ -209,6 +226,8 @@ func bookHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func authorHandler(w http.ResponseWriter, r *http.Request) {
+	localizer := NewLocalizer(i18nBundle, langFromRequest(r))
+
 	if id := ID(r); id > 0 {
 		books, translations, au, err := BooksByAuthor(id)
 		if err == ErrNoRows {
@@ -221,10 +240,12 @@ func authorHandler(w http.ResponseWriter, r *http.Request) {
 		}
 
 		err = executeTemplate(w, "author", struct {
+			I18n         *Localizer
 			Author       *author
 			Books        []book
 			Translations []book
 		}{
+			localizer,
 			au,
 			books,
 			translations,
@@ -250,10 +271,12 @@ func authorHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	err = executeTemplate(w, "author_index", struct {
+		I18n       *Localizer
 		Authors    []author
 		PageNumber int
 		TotalPages int
 	}{
+		localizer,
 		authors,
 		page,
 		totalPages,
@@ -265,6 +288,8 @@ func authorHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func sequenceHandler(w http.ResponseWriter, r *http.Request) {
+	localizer := NewLocalizer(i18nBundle, langFromRequest(r))
+
 	if id := ID(r); id > 0 {
 		books, seq, err := BooksBySequence(id)
 		if err == ErrNoRows {
@@ -277,9 +302,11 @@ func sequenceHandler(w http.ResponseWriter, r *http.Request) {
 		}
 
 		err = executeTemplate(w, "sequence", struct {
+			I18n     *Localizer
 			Sequence *sequence
 			Books    []book
 		}{
+			localizer,
 			seq,
 			books,
 		})
@@ -304,10 +331,12 @@ func sequenceHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	err = executeTemplate(w, "sequence_index", struct {
+		I18n       *Localizer
 		Sequences  []sequence
 		PageNumber int
 		TotalPages int
 	}{
+		localizer,
 		sequences,
 		page,
 		totalPages,
@@ -319,6 +348,8 @@ func sequenceHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func genreHandler(w http.ResponseWriter, r *http.Request) {
+	localizer := NewLocalizer(i18nBundle, langFromRequest(r))
+
 	if id := ID(r); id > 0 {
 		books, g, err := BooksByGenre(id)
 		if err == ErrNoRows {
@@ -331,9 +362,11 @@ func genreHandler(w http.ResponseWriter, r *http.Request) {
 		}
 
 		err = executeTemplate(w, "genre", struct {
+			I18n  *Localizer
 			Genre *genre
 			Books []book
 		}{
+			localizer,
 			g,
 			books,
 		})
@@ -351,7 +384,13 @@ func genreHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = executeTemplate(w, "genre_index", genres)
+	err = executeTemplate(w, "genre_index", struct {
+		I18n   *Localizer
+		Genres []genre
+	}{
+		localizer,
+		genres,
+	})
 	if err != nil {
 		logError(r, err)
 		return
@@ -359,9 +398,17 @@ func genreHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func searchHandler(w http.ResponseWriter, r *http.Request) {
+	localizer := NewLocalizer(i18nBundle, langFromRequest(r))
+
 	switch r.Method {
 	case "GET":
-		err := executeTemplate(w, "search", nil)
+		err := executeTemplate(w, "search", struct {
+			I18n        *Localizer
+			SearchQuery string
+		}{
+			localizer,
+			"",
+		})
 		if err != nil {
 			logError(r, err)
 			return
@@ -375,11 +422,13 @@ func searchHandler(w http.ResponseWriter, r *http.Request) {
 		}
 
 		err = executeTemplate(w, "search", struct {
+			I18n        *Localizer
 			Authors     []author
 			Sequences   []sequence
 			Books       []book
 			SearchQuery string
 		}{
+			localizer,
 			authors,
 			sequences,
 			books,
