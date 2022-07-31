@@ -38,7 +38,7 @@ type readCloser struct {
 	io.Closer
 }
 
-func (b *book) Open() (io.ReadCloser, error) {
+func (b *book) Open() (*readCloser, error) {
 	f, err := os.Open(b.Archive)
 	if err != nil {
 		return nil, err
@@ -46,10 +46,10 @@ func (b *book) Open() (io.ReadCloser, error) {
 
 	sr := io.NewSectionReader(f, b.Offset, b.CompressedSize)
 
-	return readCloser{sr, f}, nil
+	return &readCloser{sr, f}, nil
 }
 
-func (b *book) OpenDeflate() (io.ReadCloser, error) {
+func (b *book) OpenDeflate() (*readCloser, error) {
 	r, err := b.Open()
 	if err != nil {
 		return nil, err
@@ -57,7 +57,7 @@ func (b *book) OpenDeflate() (io.ReadCloser, error) {
 
 	fr := flate.NewReader(r)
 
-	return readCloser{fr, r.(readCloser).Closer}, nil
+	return &readCloser{fr, r.Closer}, nil
 }
 
 func indexZIP(name string, results chan<- book) error {
