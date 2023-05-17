@@ -275,11 +275,16 @@ func initDB() {
 			password  = mysqlIni.Section("MYSQL").Key("password").String()
 			host      = mysqlIni.Section("MYSQL").Key("host").String()
 			port      = mysqlIni.Section("MYSQL").Key("port").String()
+			database  = mysqlIni.Section("MYSQL").Key("database").String()
 			tls       = mysqlIni.Section("MYSQL").Key("tls").MustInt(0)
 			tlsSwitch string
 		)
+
 		if port != "" {
 			host = fmt.Sprintf("%s:%s", host, port)
+		}
+		if database == "" {
+			database = "fb2index"
 		}
 		switch tls {
 		case 0:
@@ -290,7 +295,7 @@ func initDB() {
 			tlsSwitch = "tls=skip-verify"
 		}
 
-		ldb, err := sqlx.Open("mysql", fmt.Sprintf("%s:%s@(%s)/fb2index?%s", user, password, host, tlsSwitch))
+		ldb, err := sqlx.Open("mysql", fmt.Sprintf("%s:%s@(%s)/%s?%s", user, password, host, database, tlsSwitch))
 		if err != nil {
 			panic(err)
 		}
