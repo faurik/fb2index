@@ -100,7 +100,7 @@ func TestBasicFunctionality(t *testing.T) {
 	if !bytes.Contains(data, []byte(`<div class="book">`)) {
 		t.Fatal("want a search result, got none")
 	}
-	if !bytes.Contains(data, []byte(`<a class="book-link" href="/b?id=1">Война и мир</a>`)) {
+	if !bytes.Contains(data, []byte(`<a class="book-link" href="./b?id=1">Война и мир</a>`)) {
 		t.Fatal("want a link to the found book, got none")
 	}
 }
