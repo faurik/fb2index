@@ -146,6 +146,11 @@ var base = `
     .genre {
       margin-left: 20px;
     }
+    .parlink {
+      display: none;
+      text-decoration: none;
+      color: black;
+    }
     {{ template "styles" }}
   </style>
   <link rel="stylesheet" type="text/css" href="/external.css">
