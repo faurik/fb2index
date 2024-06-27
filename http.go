@@ -21,15 +21,13 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"path"
 	"regexp"
 	"strconv"
-	"strings"
 
 	"golang.org/x/text/language"
 )
 
-var rImageName = regexp.MustCompile(`^(\d+)_(\d+)\.(?:jpg|jpeg|png|gif)$`)
+var rImageName = regexp.MustCompile(`^(\d+)_(\d+)$`)
 
 func logError(r *http.Request, err error) {
 	host, _, err2 := net.SplitHostPort(r.RemoteAddr)
@@ -444,18 +442,6 @@ func searchHandler(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func contentTypeByExt(name string) string {
-	switch strings.ToLower(path.Ext(name)) {
-	case ".jpg", ".jpeg":
-		return "image/jpeg"
-	case ".png":
-		return "image/png"
-	case ".gif":
-		return "image/gif"
-	}
-	return ""
-}
-
 func imageHandler(w http.ResponseWriter, r *http.Request) {
 	name := r.URL.Path[3:]
 
@@ -470,10 +456,9 @@ func imageHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	contentType := contentTypeByExt(name)
-	if contentType == "" {
-		http.NotFound(w, r)
-		return
+	contentType := contentTypeCache.Get(name)
+	if len(contentType) == 0 {
+		contentType = []byte("image/png")
 	}
 
 	data := imageCache.Get(name)
@@ -502,7 +487,7 @@ func imageHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		data, err = b.Image(uint32(sum))
+		data, contentType, err = b.Image(uint32(sum))
 		if data == nil {
 			if err != nil {
 				httpError(w, r, err)
@@ -513,9 +498,10 @@ func imageHandler(w http.ResponseWriter, r *http.Request) {
 		}
 
 		imageCache.Put(name, data)
+		contentTypeCache.Put(name, contentType)
 	}
 
-	w.Header().Add("Content-Type", contentType)
+	w.Header().Add("Content-Type", string(contentType))
 	_, err := w.Write(data)
 	if err != nil {
 		logError(r, err)

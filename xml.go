@@ -23,8 +23,6 @@ import (
 	"hash/crc32"
 	"html"
 	"io"
-	"io/ioutil"
-	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -38,7 +36,10 @@ var (
 	ErrSkip    = errors.New("skip this book")
 )
 
-var imageCache = cache.New(time.Minute, 10*time.Second)
+var (
+	imageCache       = cache.New(time.Minute, 10*time.Second)
+	contentTypeCache = cache.New(time.Minute, 10*time.Second)
+)
 
 type genre struct {
 	Name      string
@@ -379,16 +380,15 @@ func parseBinary(d xml.TokenReader) ([]byte, error) {
 			buf.Write(tok)
 		case xml.EndElement:
 			if tok.Name.Local == "binary" {
-				return ioutil.ReadAll(base64.NewDecoder(base64.StdEncoding, &buf))
+				return io.ReadAll(base64.NewDecoder(base64.StdEncoding, &buf))
 			}
 		}
 	}
 }
 
 func (b *book) makeImageName(href string) string {
-	ext := strings.ToLower(path.Ext(href))
 	sum := crc32.ChecksumIEEE([]byte(href))
-	return fmt.Sprintf("%d_%d%s", b.ID, sum, ext)
+	return fmt.Sprintf("%d_%d", b.ID, sum)
 }
 
 func (b *book) AnnotationAndCover() (string, string, error) {
@@ -463,6 +463,8 @@ func (b *book) AnnotationAndCover() (string, string, error) {
 				}
 
 				imageCache.Put(imageName, data)
+				contentType := attr(tok, "content-type")
+				contentTypeCache.Put(imageName, []byte(contentType))
 
 				return ann, imageName, nil
 			}
@@ -592,6 +594,8 @@ func (b *book) HTML() (string, error) {
 					data, err := parseBinary(d)
 					if err == nil {
 						imageCache.Put(imageName, data)
+						contentType := attr(tok, "content-type")
+						contentTypeCache.Put(imageName, []byte(contentType))
 					}
 					delete(images, id)
 				} else {
@@ -628,16 +632,16 @@ func (b *book) HTML() (string, error) {
 	}
 }
 
-func (b *book) Image(sum uint32) ([]byte, error) {
+func (b *book) Image(sum uint32) ([]byte, []byte, error) {
 	dr, err := b.OpenDeflate()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer dr.Close()
 
 	r, err := adaptUTF16(dr)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	d := xml.NewDecoder(r)
@@ -646,7 +650,7 @@ func (b *book) Image(sum uint32) ([]byte, error) {
 	for {
 		tok, err := d.Token()
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 
 		switch tok := tok.(type) {
@@ -654,18 +658,20 @@ func (b *book) Image(sum uint32) ([]byte, error) {
 			if tok.Name.Local == "binary" {
 				id := attr(tok, "id")
 				if crc32.ChecksumIEEE([]byte(id)) == sum {
-					return parseBinary(d)
+					contentType := []byte(attr(tok, "content-type"))
+					data, err := parseBinary(d)
+					return data, contentType, err
 				}
 
 				err := skip(d, tok.Name)
 				if err != nil {
-					return nil, err
+					return nil, nil, err
 				}
 			}
 
 		case xml.EndElement:
 			if tok.Name.Local == "FictionBook" {
-				return nil, nil
+				return nil, nil, nil
 			}
 		}
 	}
