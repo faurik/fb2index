@@ -133,7 +133,7 @@ func lower(b byte) bool {
 }
 
 func validLanguage(lang string) bool {
-	return len(lang) == 2 && lower(lang[0]) && lower(lang[1])
+	return *allowAllLanguages || len(lang) == 2 && lower(lang[0]) && lower(lang[1])
 }
 
 func languageAllowed(lang string) bool {

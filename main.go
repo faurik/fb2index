@@ -27,12 +27,13 @@ import (
 )
 
 var (
-	dataSource = flag.String("db", "file::memory:?cache=shared", "SQLite/MySql database. See README.ru.md for details")
-	indexFile  = flag.String("idxfile", "", "Index file name to store (if it doesn't exist) or load")
-	addr       = flag.String("http", "127.0.0.1:8080", "HTTP service [address][:port]")
-	recursive  = flag.Bool("r", false, "Recursively search for .zip files")
-	parallel   = flag.Int("j", runtime.NumCPU(), "Number of parallel jobs")
-	languages  = flag.String("l", "", "Comma-separated languages (default: all)")
+	dataSource        = flag.String("db", "file::memory:?cache=shared", "SQLite/MySql database. See README.ru.md for details")
+	indexFile         = flag.String("idxfile", "", "Index file name to store (if it doesn't exist) or load")
+	addr              = flag.String("http", "127.0.0.1:8080", "HTTP service [address][:port]")
+	recursive         = flag.Bool("r", false, "Recursively search for .zip files")
+	parallel          = flag.Int("j", runtime.NumCPU(), "Number of parallel jobs")
+	languages         = flag.String("l", "", "Comma-separated languages (default: all)")
+	allowAllLanguages = flag.Bool("a", false, "Accept all language codes, even invalid ones (non-lowercase, more than 2 letters etc.)")
 
 	booksPerPage     = flag.Int("bpp", 50, "Books per page")
 	authorsPerPage   = flag.Int("app", 50, "Authors per page")
