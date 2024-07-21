@@ -15,7 +15,7 @@ package main
 
 import (
 	"bytes"
-	"io/ioutil"
+	"io"
 	"net/http"
 	"os/exec"
 	"strings"
@@ -27,9 +27,16 @@ func TestBasicFunctionality(t *testing.T) {
 	if err := exec.Command("go", "build").Run(); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command("./fb2index", "-r", "testdata")
+	testFrom(t, "testdata/zipped")
+	testFrom(t, "testdata/unzipped")
+}
+
+func testFrom(t *testing.T, dir string) {
+	t.Helper()
+
+	cmd := exec.Command("./fb2index", "-r", dir)
 	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
+		t.Fatalf("%s: %v\n", dir, err)
 	}
 	defer cmd.Process.Kill() //nolint:errcheck
 
@@ -39,68 +46,68 @@ func TestBasicFunctionality(t *testing.T) {
 
 	resp, err := http.Get("http://localhost:8080/")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("%s: %v\n", dir, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		t.Fatal("want HTTP OK, got", resp.StatusCode)
+		t.Fatalf("%s: want HTTP OK, got %v\n", dir, resp.StatusCode)
 	}
-	data, err := ioutil.ReadAll(resp.Body)
+	data, err := io.ReadAll(resp.Body)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("%s: %v\n", dir, err)
 	}
 	if !bytes.Contains(data, []byte("</html>")) {
-		t.Fatal("got incomplete HTML")
+		t.Fatalf("%s: got incomplete HTML\n", dir)
 	}
 	if !bytes.Contains(data, []byte(`<div class="book">`)) {
-		t.Fatal("want a book in the list, got none")
+		t.Fatalf("%s: want a book in the list, got none\n", dir)
 	}
 
 	// Book page
 
 	resp, err = http.Get("http://localhost:8080/b?id=1")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("%s: %v\n", dir, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		t.Fatal("want HTTP OK, got", resp.StatusCode)
+		t.Fatalf("%s: want HTTP OK, got %v\n", dir, resp.StatusCode)
 	}
-	data, err = ioutil.ReadAll(resp.Body)
+	data, err = io.ReadAll(resp.Body)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("%s: %v\n", dir, err)
 	}
 	if !bytes.Contains(data, []byte("</html>")) {
-		t.Fatal("got incomplete HTML")
+		t.Fatalf("%s: got incomplete HTML\n", dir)
 	}
 	if !bytes.Contains(data, []byte(`<div class="annotation">`)) {
-		t.Fatal("want an annotation, got none")
+		t.Fatalf("%s: want an annotation, got none\n", dir)
 	}
 	if !bytes.Contains(data, []byte(`Это тестовый файл FictionBook 2.0`)) {
-		t.Fatal("want annotation to contain `Это тестовый файл FictionBook 2.0`")
+		t.Fatalf("%s: want annotation to contain `Это тестовый файл FictionBook 2.0`\n", dir)
 	}
 
 	// Search
 
 	resp, err = http.Post("http://localhost:8080/search", "application/x-www-form-urlencoded", strings.NewReader("query=войны"))
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("%s: %v\n", dir, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		t.Fatal("want HTTP OK, got", resp.StatusCode)
+		t.Fatalf("%s: want HTTP OK, got %v\n", dir, resp.StatusCode)
 	}
-	data, err = ioutil.ReadAll(resp.Body)
+	data, err = io.ReadAll(resp.Body)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("%s: %v\n", dir, err)
 	}
 	if !bytes.Contains(data, []byte("</html>")) {
-		t.Fatal("got incomplete HTML")
+		t.Fatalf("%s: got incomplete HTML\n", dir)
 	}
 	if !bytes.Contains(data, []byte(`<div class="book">`)) {
-		t.Fatal("want a search result, got none")
+		t.Fatalf("%s: want a search result, got none\n", dir)
 	}
 	if !bytes.Contains(data, []byte(`<a class="book-link" href="./b?id=1">Война и мир</a>`)) {
-		t.Fatal("want a link to the found book, got none")
+		t.Fatalf("%s: want a link to the found book, got none\n", dir)
 	}
 }
