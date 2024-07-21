@@ -57,7 +57,7 @@ func walker(index func(string)) filepath.WalkFunc {
 			return nil
 		}
 
-		if !strings.HasSuffix(path, ".zip") {
+		if !strings.HasSuffix(path, ".zip") && !strings.HasSuffix(path, ".fb2") {
 			return nil
 		}
 
@@ -99,7 +99,13 @@ func main() {
 
 	index := func(name string) {
 		start := time.Now()
-		err := indexZIP(name, jobs)
+		var err error
+		if strings.HasSuffix(name, ".zip") {
+			err = indexZIP(name, jobs)
+		}
+		if strings.HasSuffix(name, ".fb2") {
+			err = indexFB2(name, jobs)
+		}
 		if err != nil {
 			log.Printf("%s: open: %v", name, err)
 		} else {
@@ -126,8 +132,8 @@ func main() {
 			}
 		}
 
-		if !strings.HasSuffix(path, ".zip") {
-			log.Printf("%s: not a .zip file", path)
+		if !strings.HasSuffix(path, ".zip") && !strings.HasSuffix(path, ".fb2") {
+			log.Printf("%s: not an indexable file", path)
 			continue
 		}
 
