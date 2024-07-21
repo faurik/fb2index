@@ -499,6 +499,8 @@ func (b *book) HTML() (string, error) {
 	images := make(map[string]string)
 	var buf strings.Builder
 
+	parCnt := 0
+
 	for {
 		tok, err := d.Token()
 		if err != nil {
@@ -538,7 +540,7 @@ func (b *book) HTML() (string, error) {
 			case "subtitle":
 				buf.WriteString(`<div class="subtitle">`)
 			case "p":
-				buf.WriteString("<p>")
+				buf.WriteString(fmt.Sprintf(`<p id="p-%d"><a href="#p-%d" class="parlink parlink-start">¶</a>`, parCnt, parCnt))
 			case "emphasis":
 				buf.WriteString("<em>")
 			case "strong":
@@ -613,7 +615,8 @@ func (b *book) HTML() (string, error) {
 			case "epigraph", "cite":
 				buf.WriteString("</blockquote>")
 			case "p":
-				buf.WriteString("</p>")
+				buf.WriteString(fmt.Sprintf(`<a href="#p-%d" class="parlink parlink-end">¶</a></p>`, parCnt))
+				parCnt++
 			case "emphasis":
 				buf.WriteString("</em>")
 			case "strong":
