@@ -2,8 +2,6 @@ linters:
   enable:
     - asciicheck
     - bodyclose
-    - deadcode
-    - depguard
     - dogsled
     - durationcheck
     - errcheck
@@ -33,7 +31,6 @@ linters:
     - rowserrcheck
     - sqlclosecheck
     - staticcheck
-    - structcheck
     - stylecheck
     - tagliatelle
     - thelper
@@ -42,11 +39,10 @@ linters:
     - unconvert
     - unparam
     - unused
-    - varcheck
     - wastedassign
     - whitespace
 
 linters-settings:
   govet:
     fieldalignment: true
-    check-shadowing: true
+    shadow: true

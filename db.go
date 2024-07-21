@@ -96,7 +96,6 @@ func NewIndexer(jobs <-chan book) *Indexer {
 	var insertBookToTrStmt *sqlx.Stmt
 	var insertBookToSeqStmt *sqlx.Stmt
 
-	//nolint:sqlclosecheck
 	if engine == engineMysql {
 		lastInsertIDStmt = mustPreparex(tx, "SELECT LAST_INSERT_ID()")
 		insertBookToGenreStmt = mustPreparex(tx, "INSERT IGNORE INTO book_genres (book_id, genre_id) VALUES (?, ?)")

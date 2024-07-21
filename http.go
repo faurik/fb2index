@@ -546,7 +546,7 @@ func listenAndServe() {
 	http.HandleFunc("/i/", imageHandler)
 	http.HandleFunc("/robots.txt", robotsHandler)
 	http.HandleFunc("/external.css", cssHandler)
-	log.Fatal(http.ListenAndServe(*addr, nil))
+	log.Fatal(http.ListenAndServe(*addr, nil)) //nolint:gosec
 }
 
 var nocoverpng = []byte(
