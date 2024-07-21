@@ -95,14 +95,16 @@ func indexHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func bookDownload(w http.ResponseWriter, b *book) error {
-	r, err := b.Open()
+	r, compressed, err := b.Open()
 	if err != nil {
 		return err
 	}
 	defer r.Close()
 
 	w.Header().Add("Content-Type", "application/fb2")
-	w.Header().Add("Content-Encoding", "deflate")
+	if compressed {
+		w.Header().Add("Content-Encoding", "deflate")
+	}
 	w.Header().Add("Content-Length", fmt.Sprint(b.CompressedSize))
 	w.Header().Add("Content-Disposition", fmt.Sprintf(`attachment; filename="%d.fb2"`, b.ID))
 	_, err = io.Copy(w, r)

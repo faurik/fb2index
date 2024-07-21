@@ -16,9 +16,12 @@ package main
 import (
 	"archive/zip"
 	"compress/flate"
+	"hash/crc32"
 	"io"
 	"log"
 	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 )
 
@@ -38,24 +41,30 @@ type readCloser struct {
 	io.Closer
 }
 
-func (b *book) Open() (*readCloser, error) {
+func (b *book) Open() (*readCloser, bool, error) {
 	f, err := os.Open(b.Archive)
 	if err != nil {
-		return nil, err
+		return nil, false, err
+	}
+	if strings.HasSuffix(b.Archive, ".fb2") {
+		return &readCloser{f, f}, false, nil
 	}
 
 	sr := io.NewSectionReader(f, b.Offset, b.CompressedSize)
 
-	return &readCloser{sr, f}, nil
+	return &readCloser{sr, f}, true, nil
 }
 
 func (b *book) OpenDeflate() (*readCloser, error) {
-	r, err := b.Open()
+	r, compressed, err := b.Open()
 	if err != nil {
 		return nil, err
 	}
 
-	fr := flate.NewReader(r)
+	var fr io.ReadCloser = r
+	if compressed {
+		fr = flate.NewReader(r)
+	}
 
 	return &readCloser{fr, r.Closer}, nil
 }
@@ -115,5 +124,41 @@ func indexZIP(name string, results chan<- book) error {
 	close(jobs)
 	wg.Wait()
 
+	return nil
+}
+
+func indexFB2(name string, results chan<- book) error {
+	fi, err := os.Stat(name)
+	if err != nil {
+		log.Printf("%s: stat: %v", name, err)
+		return err
+	}
+	rc, err := os.Open(name)
+	if err != nil {
+		log.Printf("%s: open: %v", name, err)
+		return err
+	}
+	desc, err := ParseDesc(rc)
+	if err == ErrSkip {
+		return nil
+	}
+	if err != nil {
+		log.Printf("%s: FB2 description: %v", name, err)
+		return nil
+	}
+	content, err := io.ReadAll(rc)
+	if err != nil {
+		log.Printf("%s: read file: %v", name, err)
+		return err
+	}
+	results <- book{
+		Archive:          name,
+		Filename:         filepath.Base(name),
+		fb2desc:          *desc,
+		Offset:           0,
+		CompressedSize:   fi.Size(),
+		UncompressedSize: fi.Size(),
+		CRC32:            crc32.ChecksumIEEE(content),
+	}
 	return nil
 }
