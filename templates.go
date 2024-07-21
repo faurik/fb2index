@@ -148,24 +148,24 @@ var base = `
     }
     {{ template "styles" }}
   </style>
-  <link rel="stylesheet" type="text/css" href="/external.css">
+  <link rel="stylesheet" type="text/css" href="./external.css">
 </head>
 <body>
   <header>
     <nav>
-      <a class="top-nav-link" href="/b">
+      <a class="top-nav-link" href="./b">
         {{- $.I18n.Tr "Книги" -}}
       </a>
-      <a class="top-nav-link" href="/g">
+      <a class="top-nav-link" href="./g">
         {{- $.I18n.Tr "Жанры" -}}
       </a>
-      <a class="top-nav-link" href="/a">
+      <a class="top-nav-link" href="./a">
         {{- $.I18n.Tr "Авторы" -}}
       </a>
-      <a class="top-nav-link" href="/s">
+      <a class="top-nav-link" href="./s">
         {{- $.I18n.Tr "Серии" -}}
       </a>
-      <a class="top-nav-link" href="/search">
+      <a class="top-nav-link" href="./search">
         {{- $.I18n.Tr "Поиск" -}}
       </a>
     </nav>
@@ -191,7 +191,7 @@ var base = `
       <span class="text-genres">{{ $I18n.TrPluralize "Жанр" (len $Genres) }}:</span>
         {{ range $Genres }}
           <span class="book-genre">
-            <a class="genre-link" href="/g?id={{ .ID }}">
+            <a class="genre-link" href="./g?id={{ .ID }}">
               {{ if .Desc }}{{ .Desc }}{{ else }}{{ .Name }}{{ end }}</a>
           </span>
         {{ end }}
@@ -206,7 +206,7 @@ var base = `
         <span class="text-authors">{{ $I18n.TrPluralize "Автор" (len $Authors) }}:</span>
         {{ range $Authors }}
           <span class="book-author">
-            <a class="author-link" href="/a?id={{ .ID }}">
+            <a class="author-link" href="./a?id={{ .ID }}">
               {{ .FirstName }} {{ .MiddleName }} {{ .LastName }}{{ if .Nickname }}{{ if or .FirstName .LastName }} (aka {{ .Nickname }}){{ else }}{{ .Nickname }}{{ end }}{{ end }}</a>
           </span>
         {{ end }}
@@ -221,7 +221,7 @@ var base = `
         <span class="text-translators">{{ $I18n.TrPluralize "Переводчик" (len $Translators) }}:</span>
         {{ range $Translators }}
           <span class="book-translator">
-            <a class="author-link" href="/a?id={{ .ID }}">
+            <a class="author-link" href="./a?id={{ .ID }}">
               {{ .FirstName }} {{ .MiddleName }} {{ .LastName }}{{ if .Nickname }}{{ if or .FirstName .LastName }} (aka {{ .Nickname }}){{ else }}{{ .Nickname }}{{ end }}{{ end }}</a>
           </span>
         {{ end }}
@@ -236,7 +236,7 @@ var base = `
       <span class="text-series">{{ $I18n.TrPluralize "Серия" (len $Sequences) }}:</span>
         {{ range $Sequences }}
           <span class="book-sequence">
-            <a class="sequence-link" href="/s?id={{ .ID }}">{{ .Name }}</a>{{ if .Number }}-{{ .Number }}{{ end }}
+            <a class="sequence-link" href="./s?id={{ .ID }}">{{ .Name }}</a>{{ if .Number }}-{{ .Number }}{{ end }}
           </span>
         {{ end }}
     </div>
@@ -263,19 +263,19 @@ var pager = `
       {{- $.I18n.Tr "Страницы" -}}:
     </span>
     {{ if gt $PrevPage 1 }}
-      <a class="first-page-link" href="/{{ template "prefix" }}">{{ if gt (dec $PrevPage) 1 }}{{ $.I18n.Tr "Первая" }}{{ else }}1{{ end }}</a>
+      <a class="first-page-link" href="./{{ template "prefix" }}">{{ if gt (dec $PrevPage) 1 }}{{ $.I18n.Tr "Первая" }}{{ else }}1{{ end }}</a>
     {{ end }}
     {{ if gt (dec $PrevPage) 1 }}...{{ end }}
     {{ if ge $PrevPage 1 }}
-      <a class="prev-page-link" href="/{{ template "prefix" }}?page={{ $PrevPage }}">{{ $PrevPage }}</a>
+      <a class="prev-page-link" href="./{{ template "prefix" }}?page={{ $PrevPage }}">{{ $PrevPage }}</a>
     {{ end }}
     <span class="current-page-number">{{ .PageNumber }}</span>
     {{ if le $NextPage .TotalPages }}
-      <a class="next-page-link" href="/{{ template "prefix" }}?page={{ $NextPage }}">{{ $NextPage }}</a>
+      <a class="next-page-link" href="./{{ template "prefix" }}?page={{ $NextPage }}">{{ $NextPage }}</a>
     {{ end }}
     {{ if lt (inc $NextPage) .TotalPages }}...{{ end }}
     {{ if lt $NextPage .TotalPages }}
-    <a class="last-page-link" href="/{{ template "prefix" }}?page={{ .TotalPages }}">{{ if lt (inc $NextPage) .TotalPages }}{{ $.I18n.Tr "Последняя" }}{{ else }}{{ .TotalPages }}{{ end }}</a>
+    <a class="last-page-link" href="./{{ template "prefix" }}?page={{ .TotalPages }}">{{ if lt (inc $NextPage) .TotalPages }}{{ $.I18n.Tr "Последняя" }}{{ else }}{{ .TotalPages }}{{ end }}</a>
     {{ end }}
   {{ end }}
 {{ end }}
@@ -289,7 +289,7 @@ var bookIndexTmpl = `
   {{ range .Books }}
     <div class="book">
       <div class="book-title">
-        <a class="book-link" href="/b?id={{ .ID }}">{{ .Title }}</a>
+        <a class="book-link" href="./b?id={{ .ID }}">{{ .Title }}</a>
       </div>
       {{ template "book_genres" args $.I18n . }}
       {{ template "book_authors" args $.I18n . }}
@@ -311,7 +311,7 @@ var genreIndexTmpl = `
     {{ end }}
     <div class="genre">
       <div class="genre-name">
-        <a class="genre-link" href="/g?id={{ .ID }}">
+        <a class="genre-link" href="./g?id={{ .ID }}">
           <span class="genre-desc">{{ if .Desc }}{{ .Desc }}{{ else }}{{ .Name }}{{ end }}</span></a>
         {{ if .Desc }}(<span class="genre-name">{{ .Name }}</span>){{ end }}
       </div>
@@ -328,7 +328,7 @@ var authorIndexTmpl = `
   {{ range .Authors }}
     <div class="author">
       <div class="author-name">
-        <a class="author-link" href="/a?id={{ .ID }}">
+        <a class="author-link" href="./a?id={{ .ID }}">
           <span class="first-name">{{ .FirstName }}</span>
           <span class="middle-name">{{ .MiddleName }}</span>
           <span class="last-name">{{ .LastName }}</span>
@@ -350,7 +350,7 @@ var sequenceIndexTmpl = `
   {{ range .Sequences }}
     <div class="sequence">
       <div class="sequence-name">
-        <a class="sequence-link" href="/s?id={{ .ID }}">
+        <a class="sequence-link" href="./s?id={{ .ID }}">
           <span class="seq-name">{{ .Name }}</span>
         </a>
       </div>
@@ -368,7 +368,7 @@ var genreTmpl = `
   {{ range .Books }}
     <div class="book">
       <div class="book-title">
-        <a class="book-link" href="/b?id={{ .ID }}">{{ .Title }}</a>
+        <a class="book-link" href="./b?id={{ .ID }}">{{ .Title }}</a>
       </div>
       {{ if gt (len .Genres) 1 }}
         <div class="book-genres">
@@ -376,7 +376,7 @@ var genreTmpl = `
             {{ range .Genres }}
               {{ if ne .ID $.Genre.ID }}
                 <span class="book-genre">
-                  <a class="genre-link" href="/g?id={{ .ID }}">
+                  <a class="genre-link" href="./g?id={{ .ID }}">
                     {{ if .Desc }}{{ .Desc }}{{ else }}{{ .Name }}{{ end }}</a>
                 </span>
               {{ end }}
@@ -400,7 +400,7 @@ var authorTmpl = `
     {{ range .Books }}
       <div class="book">
         <div class="book-title">
-          <a class="book-link" href="/b?id={{ .ID }}">{{ .Title }}</a>
+          <a class="book-link" href="./b?id={{ .ID }}">{{ .Title }}</a>
         </div>
         {{ template "book_genres" args $.I18n . }}
         {{ if gt (len .Authors) 1 }}
@@ -409,7 +409,7 @@ var authorTmpl = `
               {{ range .Authors }}
                 {{ if ne .ID $.Author.ID }}
                   <span class="book-author">
-                    <a class="author-link" href="/a?id={{ .ID }}">
+                    <a class="author-link" href="./a?id={{ .ID }}">
                       {{ .FirstName }} {{ .MiddleName }} {{ .LastName }}{{ if .Nickname }}{{ if or .FirstName .LastName }} (aka {{ .Nickname }}){{ else }}{{ .Nickname }}{{ end }}{{ end }}</a>
                   </span>
                 {{ end }}
@@ -427,7 +427,7 @@ var authorTmpl = `
       {{ range .Translations }}
         <div class="book">
           <div class="book-title">
-            <a class="book-link" href="/b?id={{ .ID }}">{{ .Title }}</a>
+            <a class="book-link" href="./b?id={{ .ID }}">{{ .Title }}</a>
           </div>
           {{ template "book_genres" args $.I18n . }}
           {{ template "book_authors" args $.I18n . }}
@@ -437,7 +437,7 @@ var authorTmpl = `
                 {{ range .Translators }}
                   {{ if ne .ID $.Author.ID }}
                     <span class="book-translator">
-                      <a class="author-link" href="/a?id={{ .ID }}">
+                      <a class="author-link" href="./a?id={{ .ID }}">
                         {{ .FirstName }} {{ .MiddleName }} {{ .LastName }}{{ if .Nickname }}{{ if or .FirstName .LastName }} (aka {{ .Nickname }}){{ else }}{{ .Nickname }}{{ end }}{{ end }}</a>
                     </span>
                   {{ end }}
@@ -465,7 +465,7 @@ var sequenceTmpl = `
             {{ if $n }}{{ $n }}.{{ end }} -
           {{ end }}
         </span>
-        <a class="book-link" href="/b?id={{ .ID }}">{{ .Title }}</a>
+        <a class="book-link" href="./b?id={{ .ID }}">{{ .Title }}</a>
       </div>
       {{ template "book_genres" args $.I18n . }}
       {{ template "book_authors" args $.I18n . }}
@@ -476,7 +476,7 @@ var sequenceTmpl = `
             {{ range .Sequences }}
               {{ if ne .ID ($.Sequence.ID) }}
                 <span class="book-sequence">
-                  <a class="sequence-link" href="/s?id={{ .ID }}">{{ .Name }}</a>{{ if .Number }}-{{ .Number }}{{ end }}
+                  <a class="sequence-link" href="./s?id={{ .ID }}">{{ .Name }}</a>{{ if .Number }}-{{ .Number }}{{ end }}
                 </span>
               {{ end }}
             {{ end }}
@@ -519,14 +519,14 @@ var bookTmpl = `
     {{ template "book_sequences" args $.I18n . }}
   {{ end }}
   <div class="buttons">
-    <a class="read-button" href="/b?id={{ .Book.ID }}&action=read">
+    <a class="read-button" href="./b?id={{ .Book.ID }}&action=read">
       ({{ $.I18n.Tr "читать" }})</a>
-    <a class="download-button" href="/b?id={{ .Book.ID }}&action=download">
+    <a class="download-button" href="./b?id={{ .Book.ID }}&action=download">
       ({{ $.I18n.Tr "скачать" }} ({{ hrsize .Book.UncompressedSize }}))
     </a>
   </div>
   <div class="annotation">
-    <img class="book-cover" src="/i/{{ if .Cover }}{{ .Cover }}{{ else }}no-cover.png{{ end }}">
+    <img class="book-cover" src="./i/{{ if .Cover }}{{ .Cover }}{{ else }}no-cover.png{{ end }}">
     {{ .Ann }}
   </div>
 {{ end }}
@@ -582,7 +582,7 @@ var bookReadTmpl = `
 {{ end }}
 {{ define "main" }}
   <div>
-    <a class="book-link" href="/b?id={{ .Book.ID }}">
+    <a class="book-link" href="./b?id={{ .Book.ID }}">
       {{- $.I18n.Tr "Страница книги" -}}
     </a>
   </div>
@@ -596,7 +596,7 @@ var searchTmpl = `
 {{ define "title" }}{{ $.I18n.Tr "Поиск" }}{{ end }}
 {{ define "main" }}
   <div class="search-form">
-    <form method="POST" action="/search">
+    <form method="POST" action="./search">
       <div>
         <input type="text" name="query" value="{{ .SearchQuery }}">
         <button type="submit">
@@ -615,7 +615,7 @@ var searchTmpl = `
         <div class="search-results-authors">
           {{ range .Authors }}
             <div class="author">
-              <a class="author-link" href="/a?id={{ .ID }}">
+              <a class="author-link" href="./a?id={{ .ID }}">
                 {{ .FirstName }} {{ .MiddleName }} {{ .LastName }}{{ if .Nickname }}{{ if or .FirstName .LastName }} (aka {{ .Nickname }}){{ else }}{{ .Nickname }}{{ end }}{{ end }}</a>
             </div>
           {{ end }}
@@ -626,7 +626,7 @@ var searchTmpl = `
         <div class="search-results-sequences">
           {{ range .Sequences }}
             <div class="sequence">
-              <a class="sequence-link" href="/s?id={{ .ID }}">{{ .Name }}</a>
+              <a class="sequence-link" href="./s?id={{ .ID }}">{{ .Name }}</a>
             </div>
           {{ end }}
         </div>
@@ -637,7 +637,7 @@ var searchTmpl = `
           {{ range .Books }}
             <div class="book">
               <div class="book-title">
-                <a class="book-link" href="/b?id={{ .ID }}">{{ .Title }}</a>
+                <a class="book-link" href="./b?id={{ .ID }}">{{ .Title }}</a>
               </div>
               {{ template "book_genres" args $.I18n . }}
               {{ template "book_authors" args $.I18n . }}
