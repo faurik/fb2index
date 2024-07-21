@@ -45,6 +45,7 @@ var funcs = template.FuncMap{
 		return genres[index-1].Meta
 	},
 	"hrsize": func(size int64) string {
+		// TODO: localize Гб/Мб/Кб/б below
 		switch {
 		case size > 1073741824:
 			return fmt.Sprintf("%.1f Гб", float64(size)/1073741824)
