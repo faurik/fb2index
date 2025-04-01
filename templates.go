@@ -602,6 +602,12 @@ var bookReadTmpl = `
   .book-link {
     font-size: small;
   }
+  .back {
+    display: block;
+    transform: scale(1.3) rotate(-90deg) translate(-25px, 50px);
+    transform-origin: left;
+    text-decoration: none;
+  }
 {{ end }}
 {{ define "main" }}
   <div>

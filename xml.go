@@ -525,6 +525,9 @@ func (b *book) HTML() (string, error) {
 					buf.WriteString(`"></a>`)
 				}
 				buf.WriteString(`<div class="section">`)
+				if id != "" {
+					buf.WriteString(`<a class="back" href="javascript:history.back()">&#x279C</a>`)
+				}
 			case "title":
 				buf.WriteString(`<div class="title">`)
 			case "annotation":
