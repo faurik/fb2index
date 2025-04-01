@@ -540,7 +540,7 @@ func (b *book) HTML() (string, error) {
 			case "subtitle":
 				buf.WriteString(`<div class="subtitle">`)
 			case "p":
-				buf.WriteString(fmt.Sprintf(`<p id="p-%d"><a href="#p-%d" class="parlink parlink-start">¶</a>`, parCnt, parCnt))
+				buf.WriteString(fmt.Sprintf(`<p id="p-%d"><a href="#p-%d" onClick="addBookmark()" class="parlink parlink-start">¶</a>`, parCnt, parCnt))
 			case "emphasis":
 				buf.WriteString("<em>")
 			case "strong":
@@ -615,7 +615,7 @@ func (b *book) HTML() (string, error) {
 			case "epigraph", "cite":
 				buf.WriteString("</blockquote>")
 			case "p":
-				buf.WriteString(fmt.Sprintf(`<a href="#p-%d" class="parlink parlink-end">¶</a></p>`, parCnt))
+				buf.WriteString(fmt.Sprintf(`<a href="#p-%d" onClick="addBookmark()" class="parlink parlink-end">¶</a></p>`, parCnt))
 				parCnt++
 			case "emphasis":
 				buf.WriteString("</em>")

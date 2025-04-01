@@ -14,6 +14,7 @@
 package main
 
 import (
+	_ "embed"
 	"fmt"
 	"html/template"
 )
@@ -91,6 +92,9 @@ func init() {
 	}
 }
 
+//go:embed bookmarks.js
+var bookmarksjs string
+
 var base = `
 {{ define "base" }}
 <!DOCTYPE html>
@@ -152,9 +156,15 @@ var base = `
       text-decoration: none;
       color: black;
     }
+    .bookmarks {
+      display: flex;
+      flex-direction: column;
+      gap: 1;
+    }
     {{ template "styles" }}
   </style>
   <link rel="stylesheet" type="text/css" href="./external.css">
+  <script>` + bookmarksjs + `</script>
 </head>
 <body>
   <header>
@@ -174,7 +184,14 @@ var base = `
       <a class="top-nav-link" href="./search">
         {{- $.I18n.Tr "Поиск" -}}
       </a>
+      <a class="top-nav-link" onclick="toggleBookmarks()" href="#">
+        {{- $.I18n.Tr "Закладки" -}}
+      </a>
     </nav>
+    <div id="bookmarks" style="display: none;">
+      <h2>{{- $.I18n.Tr "Список закладок" -}}</h2>
+      <div id="bookmarks_content" class="bookmarks"></div>
+    </div>
     <h1>{{ template "title" . }}</h1>
   </header>
   <nav>
