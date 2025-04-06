@@ -161,6 +161,22 @@ var base = `
       flex-direction: column;
       gap: 1;
     }
+    .scroll-btn {
+      position: fixed;
+      right: 10px;
+      bottom: 10px;
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      border: 1px solid gray;
+      text-align: center;
+      align-content: center;
+      background-color: black;
+      opacity: 0.3;
+      text-decoration: none;
+      transition: 0.3s ease-out;
+      display: block;
+    }
     {{ template "styles" }}
   </style>
   <link rel="stylesheet" type="text/css" href="./external.css">

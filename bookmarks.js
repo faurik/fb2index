@@ -78,3 +78,52 @@ function addBookmark() {
         setBookmarks(bookmarks);
     }, 0);
 }
+
+let pos = 0;
+
+function create_scroll_btn(html, onclick) {
+    const button = document.createElement('a');
+    button.innerHTML = html;
+    button.className = 'scroll-btn';
+    button.href = '#';
+    button.onclick = (e) => {
+        e.preventDefault();
+        onclick();
+    };
+    return button;
+}
+
+window.onload = () => {
+    const down = create_scroll_btn('&#128317', () => {
+        window.scrollTo({ top: pos });
+    });
+    const up = create_scroll_btn('&#128316', () => {
+        if (window.scrollY < 1000) {
+            return;
+        }
+        pos = window.scrollY;
+        up.style.bottom = '60px';
+        window.scrollTo({ top: 0 });
+        down.style.visibility = '';
+        down.style.opacity = '';
+    });
+    document.body.appendChild(up);
+    document.body.appendChild(down);
+    down.style.opacity = 0;
+    down.style.visibility = 'hidden';
+    window.onscroll = () => {
+        if (window.scrollY > 1000) {
+            if (down.style.visibility === '') {
+                down.style.opacity = 0;
+                down.style.visibility = 'hidden';
+                up.style.bottom = '10px';
+            }
+        } else {
+            if (pos && down.style.visibility !== '') {
+                up.style.bottom = '60px';
+                down.style.visibility = '';
+                down.style.opacity = '';
+            }
+        }
+    };
+};
