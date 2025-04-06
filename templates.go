@@ -111,6 +111,7 @@ var base = `
       font-size: 18px;
       color: #444;
       padding: 0 10px;
+      word-wrap: break-word;
     }
     h1, h2, h3 {
       line-height: 1.2;
