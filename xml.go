@@ -526,7 +526,9 @@ func (b *book) HTML() (string, error) {
 				}
 				buf.WriteString(`<div class="section">`)
 				if id != "" {
-					buf.WriteString(`<a class="back" href="javascript:history.back()">&#x279C</a>`)
+					buf.WriteString(`<a class="back" href="#`)
+					buf.WriteString(html.EscapeString(id))
+					buf.WriteString(`-back">&#x279C</a>`)
 				}
 			case "title":
 				buf.WriteString(`<div class="title">`)
@@ -562,7 +564,9 @@ func (b *book) HTML() (string, error) {
 				if strings.HasPrefix(href, "#") && attr(tok, "type") == "note" {
 					buf.WriteString(` class="note" href="`)
 					buf.WriteString(html.EscapeString(href))
-					buf.WriteString(`"`)
+					buf.WriteString(`" name="`)
+					buf.WriteString(strings.TrimPrefix(html.EscapeString(href), "#"))
+					buf.WriteString(`-back"`)
 				}
 				buf.WriteString(">")
 			case "image":

@@ -643,6 +643,7 @@ var bookReadTmpl = `
     transform: scale(1.3) rotate(-90deg) translate(-25px, 50px);
     transform-origin: left;
     text-decoration: none;
+    width: 25px;
   }
 {{ end }}
 {{ define "main" }}
