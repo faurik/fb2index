@@ -48,14 +48,10 @@ function addBookmark() {
         const bookmarks = getBookmarks();
         let updated = false;
         const href_base = location.pathname + location.search;
-        const last_section = document.querySelector('div.section:last-child');
+        const last_p = document.querySelector('div.body:last-of-type div.section:last-of-type > p:last-of-type');
         let last_id = 0;
-        for (let i = last_section.childNodes.length - 1; i >= 0; i--) {
-            const item = last_section.childNodes.item(i);
-            if (item.id && item.id.startsWith('p-')) {
-                last_id = parseInt(item.id.slice(2));
-                break;
-            }
+        if (last_p.id && last_p.id.startsWith('p-')) {
+            last_id = parseInt(last_p.id.slice(2));
         }
         const hash = location.hash;
         const pos = hash.startsWith('#p-') ? parseInt(hash.slice(3)) : 0;

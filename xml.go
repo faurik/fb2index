@@ -481,6 +481,14 @@ func (b *book) AnnotationAndCover() (string, string, error) {
 	}
 }
 
+func formatParagraph(parCnt int, start bool) string {
+	if start {
+		return fmt.Sprintf(`<p id="p-%d"><a href="#p-%d" onClick="addBookmark()" class="parlink parlink-start">¶</a>`, parCnt, parCnt)
+	} else {
+		return fmt.Sprintf(`<a href="#p-%d" onClick="addBookmark()" class="parlink parlink-end">¶</a></p>`, parCnt)
+	}
+}
+
 func (b *book) HTML() (string, error) {
 	dr, err := b.OpenDeflate()
 	if err != nil {
@@ -545,7 +553,7 @@ func (b *book) HTML() (string, error) {
 			case "subtitle":
 				buf.WriteString(`<div class="subtitle">`)
 			case "p":
-				buf.WriteString(fmt.Sprintf(`<p id="p-%d"><a href="#p-%d" onClick="addBookmark()" class="parlink parlink-start">¶</a>`, parCnt, parCnt))
+				buf.WriteString(formatParagraph(parCnt, true))
 			case "emphasis":
 				buf.WriteString("<em>")
 			case "strong":
@@ -553,7 +561,8 @@ func (b *book) HTML() (string, error) {
 			case "strikethrough":
 				buf.WriteString("<strike>")
 			case "empty-line":
-				buf.WriteString("<p></p>")
+				buf.WriteString(formatParagraph(parCnt, true) + "</p>")
+				parCnt++
 			case "epigraph":
 				buf.WriteString(`<blockquote class="epigraph">`)
 			case "cite":
@@ -622,7 +631,7 @@ func (b *book) HTML() (string, error) {
 			case "epigraph", "cite":
 				buf.WriteString("</blockquote>")
 			case "p":
-				buf.WriteString(fmt.Sprintf(`<a href="#p-%d" onClick="addBookmark()" class="parlink parlink-end">¶</a></p>`, parCnt))
+				buf.WriteString(formatParagraph(parCnt, false))
 				parCnt++
 			case "emphasis":
 				buf.WriteString("</em>")
