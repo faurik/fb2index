@@ -14,6 +14,7 @@
 package main
 
 import (
+	_ "embed"
 	"fmt"
 	"html/template"
 )
@@ -91,6 +92,9 @@ func init() {
 	}
 }
 
+//go:embed bookmarks.js
+var bookmarksjs string
+
 var base = `
 {{ define "base" }}
 <!DOCTYPE html>
@@ -107,6 +111,7 @@ var base = `
       font-size: 18px;
       color: #444;
       padding: 0 10px;
+      word-wrap: break-word;
     }
     h1, h2, h3 {
       line-height: 1.2;
@@ -152,9 +157,53 @@ var base = `
       text-decoration: none;
       color: black;
     }
+    @media only screen and (max-width: 600px) {
+      p:hover .parlink-end {
+        position: relative;
+        display: inline;
+        left: 10px;
+      }
+    }
+    @media only screen and (min-width: 600px) {
+      p {
+        padding-left: 60px;
+      }
+      .parlink {
+        position: absolute;
+        transform: translateX(-40px);
+      }
+      p:hover .parlink-start {
+        display: inline;
+      }
+    }
+    .bookmarks {
+      display: flex;
+      flex-direction: column;
+      gap: 1;
+    }
+    .scroll-btn {
+      position: fixed;
+      right: 10px;
+      bottom: 10px;
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      border: 1px solid gray;
+      text-align: center;
+      align-content: center;
+      background-color: black;
+      opacity: 0.3;
+      text-decoration: none;
+      transition: 0.3s ease-out;
+      display: block;
+    }
     {{ template "styles" }}
   </style>
   <link rel="stylesheet" type="text/css" href="./external.css">
+  <script>
+    {{ template "scripts" . }}
+    ` + bookmarksjs + `
+  </script>
 </head>
 <body>
   <header>
@@ -174,7 +223,14 @@ var base = `
       <a class="top-nav-link" href="./search">
         {{- $.I18n.Tr "Поиск" -}}
       </a>
+      <a class="top-nav-link" onclick="toggleBookmarks()" href="#">
+        {{- $.I18n.Tr "Закладки" -}}
+      </a>
     </nav>
+    <div id="bookmarks" style="display: none;">
+      <h2>{{- $.I18n.Tr "Список закладок" -}}</h2>
+      <div id="bookmarks_content" class="bookmarks"></div>
+    </div>
     <h1>{{ template "title" . }}</h1>
   </header>
   <nav>
@@ -258,6 +314,7 @@ var base = `
 {{ end }}
 {{ define "pager" }}{{ end }}
 {{ define "styles" }}{{ end }}
+{{ define "scripts" }}{{ end }}
 `
 
 var pager = `
@@ -585,6 +642,17 @@ var bookReadTmpl = `
   .book-link {
     font-size: small;
   }
+  .back {
+    display: block;
+    transform: scale(1.3) rotate(-90deg) translate(-25px, 50px);
+    transform-origin: left;
+    text-decoration: none;
+    width: 25px;
+  }
+{{ end }}
+{{ define "scripts" }}
+  const paragraph_count = {{- .ParagraphCount -}};
+  const book_title = {{- .Book.Title -}};
 {{ end }}
 {{ define "main" }}
   <div>

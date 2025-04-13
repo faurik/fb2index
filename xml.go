@@ -481,16 +481,24 @@ func (b *book) AnnotationAndCover() (string, string, error) {
 	}
 }
 
-func (b *book) HTML() (string, error) {
+func formatParagraph(parCnt int, start bool) string {
+	if start {
+		return fmt.Sprintf(`<p id="p-%d"><a href="#p-%d" onClick="addBookmark()" class="parlink parlink-start">¶</a>`, parCnt, parCnt)
+	} else {
+		return fmt.Sprintf(`<a href="#p-%d" onClick="addBookmark()" class="parlink parlink-end">¶</a></p>`, parCnt)
+	}
+}
+
+func (b *book) HTML() (string, int, error) {
 	dr, err := b.OpenDeflate()
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
 	defer dr.Close()
 
 	r, err := adaptUTF16(dr)
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
 
 	d := xml.NewDecoder(r)
@@ -504,7 +512,7 @@ func (b *book) HTML() (string, error) {
 	for {
 		tok, err := d.Token()
 		if err != nil {
-			return "", err
+			return "", 0, err
 		}
 
 		switch tok := tok.(type) {
@@ -513,7 +521,7 @@ func (b *book) HTML() (string, error) {
 			case "description", "stylesheet":
 				err := skip(d, tok.Name)
 				if err != nil {
-					return "", err
+					return "", 0, err
 				}
 			case "body":
 				buf.WriteString(`<div class="body">`)
@@ -525,6 +533,11 @@ func (b *book) HTML() (string, error) {
 					buf.WriteString(`"></a>`)
 				}
 				buf.WriteString(`<div class="section">`)
+				if id != "" {
+					buf.WriteString(`<a class="back" href="#`)
+					buf.WriteString(html.EscapeString(id))
+					buf.WriteString(`-back">&#x279C</a>`)
+				}
 			case "title":
 				buf.WriteString(`<div class="title">`)
 			case "annotation":
@@ -540,7 +553,7 @@ func (b *book) HTML() (string, error) {
 			case "subtitle":
 				buf.WriteString(`<div class="subtitle">`)
 			case "p":
-				buf.WriteString(fmt.Sprintf(`<p id="p-%d"><a href="#p-%d" class="parlink parlink-start">¶</a>`, parCnt, parCnt))
+				buf.WriteString(formatParagraph(parCnt, true))
 			case "emphasis":
 				buf.WriteString("<em>")
 			case "strong":
@@ -548,7 +561,8 @@ func (b *book) HTML() (string, error) {
 			case "strikethrough":
 				buf.WriteString("<strike>")
 			case "empty-line":
-				buf.WriteString("<p></p>")
+				buf.WriteString(formatParagraph(parCnt, true) + "</p>")
+				parCnt++
 			case "epigraph":
 				buf.WriteString(`<blockquote class="epigraph">`)
 			case "cite":
@@ -559,7 +573,9 @@ func (b *book) HTML() (string, error) {
 				if strings.HasPrefix(href, "#") && attr(tok, "type") == "note" {
 					buf.WriteString(` class="note" href="`)
 					buf.WriteString(html.EscapeString(href))
-					buf.WriteString(`"`)
+					buf.WriteString(`" name="`)
+					buf.WriteString(strings.TrimPrefix(html.EscapeString(href), "#"))
+					buf.WriteString(`-back"`)
 				}
 				buf.WriteString(">")
 			case "image":
@@ -584,11 +600,11 @@ func (b *book) HTML() (string, error) {
 			case "table":
 				err := skip(d, tok.Name)
 				if err != nil {
-					return "", err
+					return "", 0, err
 				}
 			case "binary":
 				if len(images) == 0 {
-					return buf.String(), nil
+					return buf.String(), parCnt, nil
 				}
 
 				id := attr(tok, "id")
@@ -603,7 +619,7 @@ func (b *book) HTML() (string, error) {
 				} else {
 					err := skip(d, tok.Name)
 					if err != nil {
-						return "", err
+						return "", 0, err
 					}
 				}
 			}
@@ -615,7 +631,7 @@ func (b *book) HTML() (string, error) {
 			case "epigraph", "cite":
 				buf.WriteString("</blockquote>")
 			case "p":
-				buf.WriteString(fmt.Sprintf(`<a href="#p-%d" class="parlink parlink-end">¶</a></p>`, parCnt))
+				buf.WriteString(formatParagraph(parCnt, false))
 				parCnt++
 			case "emphasis":
 				buf.WriteString("</em>")
@@ -626,7 +642,7 @@ func (b *book) HTML() (string, error) {
 			case "a":
 				buf.WriteString("</a>")
 			case "FictionBook":
-				return buf.String(), nil
+				return buf.String(), parCnt, nil
 			}
 
 		case xml.CharData:

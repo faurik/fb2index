@@ -30,24 +30,3 @@
         background-color: #999;
     }
 }
-
-@media only screen and (max-width: 600px) {
-    p:hover .parlink-end {
-        position: relative;
-        display: inline;
-        left: 10px;
-    }
-}
-
-@media only screen and (min-width: 600px) {
-    p {
-        padding-left: 60px;
-    }
-    .parlink {
-        position: absolute;
-        transform: translateX(-40px);
-    }
-    p:hover .parlink-start {
-        display: inline;
-    }
-}

@@ -128,20 +128,21 @@ func bookHandler(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 
-			html, err := b.HTML()
+			html, parCnt, err := b.HTML()
 			if err != nil {
 				httpError(w, r, err)
 				return
 			}
-
 			err = executeTemplate(w, "book_read", struct {
-				I18n *Localizer
-				Book *book
-				HTML template.HTML
+				I18n           *Localizer
+				Book           *book
+				HTML           template.HTML
+				ParagraphCount int
 			}{
 				localizer,
 				b,
 				template.HTML(html), //nolint:gosec
+				parCnt,
 			})
 			if err != nil {
 				logError(r, err)
