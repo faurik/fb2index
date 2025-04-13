@@ -200,7 +200,10 @@ var base = `
     {{ template "styles" }}
   </style>
   <link rel="stylesheet" type="text/css" href="./external.css">
-  <script>` + bookmarksjs + `</script>
+  <script>
+    {{ template "scripts" . }}
+    ` + bookmarksjs + `
+  </script>
 </head>
 <body>
   <header>
@@ -311,6 +314,7 @@ var base = `
 {{ end }}
 {{ define "pager" }}{{ end }}
 {{ define "styles" }}{{ end }}
+{{ define "scripts" }}{{ end }}
 `
 
 var pager = `
@@ -645,6 +649,10 @@ var bookReadTmpl = `
     text-decoration: none;
     width: 25px;
   }
+{{ end }}
+{{ define "scripts" }}
+  const paragraph_count = {{- .ParagraphCount -}};
+  const book_title = {{- .Book.Title -}};
 {{ end }}
 {{ define "main" }}
   <div>

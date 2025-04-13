@@ -48,14 +48,12 @@ function addBookmark() {
         const bookmarks = getBookmarks();
         let updated = false;
         const href_base = location.pathname + location.search;
-        const last_p = document.querySelector('div.body:last-of-type div.section:last-of-type > p:last-of-type');
-        let last_id = 0;
-        if (last_p.id && last_p.id.startsWith('p-')) {
-            last_id = parseInt(last_p.id.slice(2));
-        }
         const hash = location.hash;
         const pos = hash.startsWith('#p-') ? parseInt(hash.slice(3)) : 0;
-        const perc = !last_id || !pos ? 0 : Math.round((pos * 100) / last_id);
+        const perc =
+            !paragraph_count || !pos
+                ? 0
+                : Math.round((pos * 100) / paragraph_count);
         bookmarks.forEach((b) => {
             const u = new URL(b.href, location.href);
             const b_base = u.pathname + u.search;
@@ -66,10 +64,7 @@ function addBookmark() {
             }
         });
         if (!updated) {
-            const title = document
-                .querySelector('body > header > h1')
-                .innerText.replace(/[^/]*\//, '');
-            bookmarks.push({ title, href: href_base + hash, perc });
+            bookmarks.push({ title: book_title, href: href_base + hash, perc });
         }
         setBookmarks(bookmarks);
     }, 0);
