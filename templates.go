@@ -223,7 +223,7 @@ var base = `
       <a class="top-nav-link" href="./search">
         {{- $.I18n.Tr "Поиск" -}}
       </a>
-      <a class="top-nav-link" onclick="toggleBookmarks()" href="#">
+      <a class="top-nav-link" onclick="toggleBookmarks(event)" href="#">
         {{- $.I18n.Tr "Закладки" -}}
       </a>
     </nav>

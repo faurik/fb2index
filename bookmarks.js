@@ -8,26 +8,33 @@ function setBookmarks(bookmarks) {
     updateBookmarks();
 }
 
-function updateBookmarks() {
+function updateBookmarks(e) {
     const content = document.getElementById('bookmarks_content');
     const bookmarks = getBookmarks();
     content.innerHTML = '';
     bookmarks.forEach(
-        (b) =>
-            (content.innerHTML +=
-                '<span><a href="' +
-                b.href +
-                '">' +
-                b.title +
-                '</a> (' +
-                (b.perc || 0) +
-                '%) | <a style="font-weight: bold;" href="#" onClick="delBookmark(\'' +
-                b.href +
-                '\')">{{- $.I18n.Tr "Удалить" -}}</a></span>')
-    );
+      (b) => {
+        const span = document.createElement('span');
+        const link = document.createElement('a');
+        link.href = encodeURI(b.href);
+        link.textContent = b.title;
+        const delLink = document.createElement('a');
+        delLink.href = '#';
+        delLink.style.fontWeight = 'bold';
+        delLink.textContent = '{{- $.I18n.Tr "Удалить" -}}';
+        delLink.addEventListener('click', (e) => {
+          e.preventDefault();
+          delBookmark(b.href);
+        });
+        span.appendChild(link);
+        span.appendChild(document.createTextNode(` (${b.perc || 0}%) | `));
+        span.appendChild(delLink);
+        content.appendChild(span);
+      });
 }
 
-function toggleBookmarks() {
+function toggleBookmarks(e) {
+    e.preventDefault();
     bmvisible = !bmvisible;
     document.getElementById('bookmarks').style.display = bmvisible
         ? 'block'
