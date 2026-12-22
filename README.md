@@ -3,6 +3,27 @@ fb2index [![License](http://img.shields.io/:license-gpl3-blue.svg)](http://www.g
 
 [На русском](README.ru.md).
 
+## Databases
+
+By default fb2index keeps its metadata database in memory (SQLite). Pass
+`-db ПУТЬ` to store it in a SQLite file, or `-db mysql` / `-db postgres` to use
+an external MySQL or PostgreSQL server. See [README.ru.md](README.ru.md)
+(the Russian documentation is the most complete) for configuration files,
+server setup, and schema loading instructions.
+
+## Docker
+
+A multi-stage `Dockerfile` is included; build and run it like this:
+
+    docker build -t fb2index .
+    docker run --rm -p 8080:8080 -v ./books:/data fb2index -r /data
+
+The default in-memory database works anywhere but is lost when the container
+exits; pass `-db /data/index.db` (with a volume on `/data`) to persist a
+SQLite file. For an external MySQL/PostgreSQL server, mount the ini file
+into the working directory, e.g. `-v ./postgres/postgres.ini:/data/postgres.ini`,
+and pass `-db postgres`.
+
 # Donate
 
 **Bitcoin (BTC):** `1PEaahXKwJvNJGJa2PXtPFLNYYigmdLXct`

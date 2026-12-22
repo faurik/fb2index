@@ -62,8 +62,8 @@ func AuthorsPerPage(n int) ([]author, int, error) {
 	err = db.Select(&authors, `SELECT id, first_name, middle_name, last_name, nickname
 				     FROM authors
 				 ORDER BY last_name, first_name, nickname
-				    LIMIT ?, ?
-				`, offset, *authorsPerPage)
+				    LIMIT ? OFFSET ?
+				`, *authorsPerPage, offset)
 	if err != nil {
 		return nil, 0, err
 	}

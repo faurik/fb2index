@@ -27,7 +27,7 @@ import (
 )
 
 var (
-	dataSource        = flag.String("db", "file::memory:?cache=shared", "SQLite/MySql database. See README.ru.md for details")
+	dataSource        = flag.String("db", "file::memory:?cache=shared", "SQLite/MySQL/PostgreSQL database. Pass \"mysql\" or \"postgres\" to use an external server. See README.ru.md for details")
 	indexFile         = flag.String("idxfile", "", "Index file name to store (if it doesn't exist) or load")
 	addr              = flag.String("http", "127.0.0.1:8080", "HTTP service [address][:port]")
 	recursive         = flag.Bool("r", false, "Recursively search for .zip files")

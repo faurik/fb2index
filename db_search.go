@@ -77,10 +77,10 @@ func Search(query string) (authors []author, sequences []sequence, books []book,
 					FROM 
 					    authors 
 					WHERE 
-					    first_name LIKE ? OR
-					    middle_name LIKE ? OR
-					    last_name LIKE ? OR
-					    nickname LIKE ?
+					    first_name `+likeOperator()+` ? OR
+					    middle_name `+likeOperator()+` ? OR
+					    last_name `+likeOperator()+` ? OR
+					    nickname `+likeOperator()+` ?
 					ORDER BY id`,
 			"%"+query+"%",
 			"%"+query+"%",
@@ -97,7 +97,7 @@ func Search(query string) (authors []author, sequences []sequence, books []book,
 					FROM 
 					    sequences 
 					WHERE
-					    name LIKE ?
+					    name `+likeOperator()+` ?
 					ORDER BY id`, "%"+query+"%")
 		if err != nil {
 			log.Fatal(err)
@@ -110,7 +110,7 @@ func Search(query string) (authors []author, sequences []sequence, books []book,
 					FROM 
 					    books 
 					WHERE
-					    title LIKE ?
+					    title `+likeOperator()+` ?
 					ORDER BY id`, "%"+query+"%")
 		if err != nil {
 			log.Fatal(err)

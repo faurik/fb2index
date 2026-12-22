@@ -24,6 +24,9 @@ import (
 	"time"
 
 	mysql "github.com/go-sql-driver/mysql"
+	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgerrcode"
 	"github.com/jmoiron/sqlx"
 	"gitlab.com/opennota/fb2index/trigram"
 	ini "gopkg.in/ini.v1"
@@ -37,9 +40,10 @@ var (
 	ErrNoRows         = sql.ErrNoRows
 	ErrAlreadyIndexed = errors.New("already indexed")
 
-	engine       int
-	engineSqlite = 0
-	engineMysql  = 1
+	engine          int
+	engineSqlite    = 0
+	engineMysql     = 1
+	enginePostgres  = 2
 
 	indexerType     int
 	indexerInternal = 10
@@ -79,30 +83,63 @@ func mustPreparex(tx *sqlx.Tx, sql string) *sqlx.Stmt {
 	return stmt
 }
 
+// ident quotes an SQL identifier for the current database engine.
+// SQLite and MySQL accept backticks; PostgreSQL requires double quotes.
+// Needed for reserved words like desc and offset.
+func ident(name string) string {
+	if engine == enginePostgres {
+		return `"` + name + `"`
+	}
+	return "`" + name + "`"
+}
+
+// likeOperator returns the case-insensitive substring match operator for the
+// current engine. PostgreSQL's LIKE is case-sensitive, ILIKE is not, so ILIKE
+// is used there to match MySQL/SQLite behavior.
+func likeOperator() string {
+	if engine == enginePostgres {
+		return "ILIKE"
+	}
+	return "LIKE"
+}
+
 func NewIndexer(jobs <-chan book) *Indexer {
 	tx := db.MustBegin()
 
 	genreStmt := mustPreparex(tx, "SELECT id FROM genres WHERE name = ?")
 	authorStmt := mustPreparex(tx, "SELECT id FROM authors WHERE last_name = ? AND first_name = ? AND middle_name = ? AND nickname = ?")
 	sequenceStmt := mustPreparex(tx, "SELECT id FROM sequences WHERE name = ?")
-	insertGenreStmt := mustPreparex(tx, "INSERT INTO genres (name, `desc`, meta) VALUES (?, '', '')")
 	insertAuthorStmt := mustPreparex(tx, "INSERT INTO authors (first_name, middle_name, last_name, nickname) VALUES (?, ?, ?, ?)")
 	insertSequenceStmt := mustPreparex(tx, "INSERT INTO sequences (name) VALUES (?)")
-	insertBookStmt := mustPreparex(tx, "INSERT INTO books (title, lang, archive, filename, offset, compressed_size, uncompressed_size, crc32) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
 
 	var lastInsertIDStmt *sqlx.Stmt
+	var insertGenreStmt *sqlx.Stmt
+	var insertBookStmt *sqlx.Stmt
 	var insertBookToGenreStmt *sqlx.Stmt
 	var insertBookToAuthorStmt *sqlx.Stmt
 	var insertBookToTrStmt *sqlx.Stmt
 	var insertBookToSeqStmt *sqlx.Stmt
 
 	if engine == engineMysql {
+		insertGenreStmt = mustPreparex(tx, "INSERT INTO genres (name, `desc`, meta) VALUES (?, '', '')")
+		insertBookStmt = mustPreparex(tx, "INSERT INTO books (title, lang, archive, filename, offset, compressed_size, uncompressed_size, crc32) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
 		lastInsertIDStmt = mustPreparex(tx, "SELECT LAST_INSERT_ID()")
 		insertBookToGenreStmt = mustPreparex(tx, "INSERT IGNORE INTO book_genres (book_id, genre_id) VALUES (?, ?)")
 		insertBookToAuthorStmt = mustPreparex(tx, "INSERT IGNORE INTO book_authors (book_id, author_id) VALUES (?, ?)")
 		insertBookToTrStmt = mustPreparex(tx, "INSERT IGNORE INTO book_translators (book_id, author_id) VALUES (?, ?)")
 		insertBookToSeqStmt = mustPreparex(tx, "INSERT IGNORE INTO book_sequences (book_id, sequence_id, number) VALUES (?, ?, ?)")
+	} else if engine == enginePostgres {
+		// "desc" and "offset" are reserved words in PostgreSQL and must be quoted.
+		insertGenreStmt = mustPreparex(tx, `INSERT INTO genres (name, "desc", meta) VALUES (?, '', '') ON CONFLICT (name) DO NOTHING`)
+		insertBookStmt = mustPreparex(tx, `INSERT INTO books (title, lang, archive, filename, "offset", compressed_size, uncompressed_size, crc32) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+		lastInsertIDStmt = mustPreparex(tx, "SELECT lastval()")
+		insertBookToGenreStmt = mustPreparex(tx, "INSERT INTO book_genres (book_id, genre_id) VALUES (?, ?) ON CONFLICT DO NOTHING")
+		insertBookToAuthorStmt = mustPreparex(tx, "INSERT INTO book_authors (book_id, author_id) VALUES (?, ?) ON CONFLICT DO NOTHING")
+		insertBookToTrStmt = mustPreparex(tx, "INSERT INTO book_translators (book_id, author_id) VALUES (?, ?) ON CONFLICT DO NOTHING")
+		insertBookToSeqStmt = mustPreparex(tx, "INSERT INTO book_sequences (book_id, sequence_id, number) VALUES (?, ?, ?) ON CONFLICT DO NOTHING")
 	} else {
+		insertGenreStmt = mustPreparex(tx, "INSERT INTO genres (name, `desc`, meta) VALUES (?, '', '')")
+		insertBookStmt = mustPreparex(tx, "INSERT INTO books (title, lang, archive, filename, offset, compressed_size, uncompressed_size, crc32) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
 		lastInsertIDStmt = mustPreparex(tx, "SELECT last_insert_rowid()")
 		insertBookToGenreStmt = mustPreparex(tx, "INSERT OR IGNORE INTO book_genres (book_id, genre_id) VALUES (?, ?)")
 		insertBookToAuthorStmt = mustPreparex(tx, "INSERT OR IGNORE INTO book_authors (book_id, author_id) VALUES (?, ?)")
@@ -263,7 +300,55 @@ func buildTrigrams() {
 var sqliteSchema string
 
 func initDB() {
-	if *dataSource == "mysql" {
+	if *dataSource == "postgres" {
+		engine = enginePostgres
+		pgIni, err := ini.Load("postgres.ini")
+		if err != nil {
+			panic(err)
+		}
+		var (
+			user     = pgIni.Section("POSTGRES").Key("user").String()
+			password = pgIni.Section("POSTGRES").Key("password").String()
+			host     = pgIni.Section("POSTGRES").Key("host").String()
+			port     = pgIni.Section("POSTGRES").Key("port").String()
+			database = pgIni.Section("POSTGRES").Key("database").String()
+			tls      = pgIni.Section("POSTGRES").Key("tls").MustInt(0)
+			sslmode  string
+		)
+
+		if host == "" {
+			host = "127.0.0.1"
+		}
+		if port == "" {
+			port = "5432"
+		}
+		if database == "" {
+			database = "fb2index"
+		}
+		switch tls {
+		case 0:
+			sslmode = "disable"
+		case 1:
+			sslmode = "verify-ca"
+		case 2:
+			sslmode = "require"
+		default:
+			sslmode = "disable"
+		}
+
+		dsn := fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=%s",
+			host, port, user, password, database, sslmode)
+
+		ldb, err := sqlx.Open("pgx", dsn)
+		if err != nil {
+			panic(err)
+		}
+		// See "Important settings" section.
+		ldb.SetConnMaxLifetime(time.Minute * 3)
+		ldb.SetMaxOpenConns(10)
+		ldb.SetMaxIdleConns(10)
+		db = ldb
+	} else if *dataSource == "mysql" {
 		engine = engineMysql
 		mysqlIni, err := ini.Load("mysql.ini")
 		if err != nil {
@@ -442,11 +527,16 @@ func (d *Indexer) getOrInsertSequence(name string) (id uint32, inserted bool, er
 func (d *Indexer) indexBook(b book) error {
 	_, err := d.insertBookStmt.Exec(b.Title, b.Lang, b.Archive, b.Filename, b.Offset, b.CompressedSize, b.UncompressedSize, b.CRC32)
 	if err != nil {
-		if engine == engineMysql {
+		switch engine {
+		case engineMysql:
 			if sqlErr, ok := err.(*mysql.MySQLError); ok && sqlErr.Number == 1062 {
 				return ErrAlreadyIndexed
 			}
-		} else {
+		case enginePostgres:
+			if sqlErr, ok := err.(*pgconn.PgError); ok && sqlErr.Code == pgerrcode.UniqueViolation {
+				return ErrAlreadyIndexed
+			}
+		default:
 			if sqlErr, ok := err.(*sqlite3.Error); ok && sqlErr.Code() == sqlite3lib.SQLITE_CONSTRAINT {
 				return ErrAlreadyIndexed
 			}

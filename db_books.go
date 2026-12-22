@@ -17,11 +17,11 @@ import "sort"
 
 func bookGenres(id uint32) ([]genre, error) {
 	var ge []genre
-	err := db.Select(&ge, "SELECT id, name, `desc` "+
+	err := db.Select(&ge, "SELECT id, name, "+ident(`desc`)+" "+
 		" FROM book_genres bg, genres g"+
 		" WHERE bg.genre_id = g.id"+
 		" AND bg.book_id = ?"+
-		" ORDER BY `desc`"+
+		" ORDER BY "+ident(`desc`)+
 		"", id)
 	return ge, err
 }
@@ -112,11 +112,11 @@ func BooksPerPage(n int) ([]book, int, error) {
 	}
 
 	var books []book
-	err = db.Select(&books, `SELECT id, title, lang, archive, filename, offset, compressed_size, uncompressed_size, crc32
+	err = db.Select(&books, `SELECT id, title, lang, archive, filename, `+ident(`offset`)+`, compressed_size, uncompressed_size, crc32
 				   FROM books
 			       ORDER BY title
-				  LIMIT ?, ?
-				`, offset, *booksPerPage)
+				  LIMIT ? OFFSET ?
+				`, *booksPerPage, offset)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -131,13 +131,13 @@ func BooksPerPage(n int) ([]book, int, error) {
 
 func BooksByGenre(id uint32) ([]book, *genre, error) {
 	var g genre
-	err := db.Get(&g, "SELECT id, name, `desc` FROM genres WHERE id = ?", id)
+	err := db.Get(&g, "SELECT id, name, "+ident(`desc`)+" FROM genres WHERE id = ?", id)
 	if err != nil {
 		return nil, nil, err
 	}
 
 	var books []book
-	err = db.Select(&books, `SELECT id, title, lang, archive, filename, offset, compressed_size, uncompressed_size, crc32
+	err = db.Select(&books, `SELECT id, title, lang, archive, filename, `+ident(`offset`)+`, compressed_size, uncompressed_size, crc32
 				   FROM books b, book_genres bg
 				  WHERE b.id = bg.book_id
 				    AND bg.genre_id = ?
@@ -166,7 +166,7 @@ func BooksByAuthor(id uint32) ([]book, []book, *author, error) {
 	}
 
 	var books []book
-	err = db.Select(&books, `SELECT id, title, lang, archive, filename, offset, compressed_size, uncompressed_size, crc32
+	err = db.Select(&books, `SELECT id, title, lang, archive, filename, `+ident(`offset`)+`, compressed_size, uncompressed_size, crc32
 				   FROM books b, book_authors ba
 				  WHERE b.id = ba.book_id
 				    AND ba.author_id = ?
@@ -182,7 +182,7 @@ func BooksByAuthor(id uint32) ([]book, []book, *author, error) {
 	}
 
 	var translations []book
-	err = db.Select(&translations, `SELECT id, title, lang, archive, filename, offset, compressed_size, uncompressed_size, crc32
+	err = db.Select(&translations, `SELECT id, title, lang, archive, filename, `+ident(`offset`)+`, compressed_size, uncompressed_size, crc32
 					  FROM books b, book_translators bt
 					 WHERE b.id = bt.book_id
 					   AND bt.author_id = ?
@@ -216,7 +216,7 @@ func BooksBySequence(id uint32) ([]book, *sequence, error) {
 	}
 
 	var books []book
-	err = db.Select(&books, `SELECT id, title, lang, archive, filename, offset, compressed_size, uncompressed_size, crc32
+	err = db.Select(&books, `SELECT id, title, lang, archive, filename, `+ident(`offset`)+`, compressed_size, uncompressed_size, crc32
 				   FROM books b, book_sequences bs
 				  WHERE b.id = bs.book_id
 				    AND bs.sequence_id = ?
@@ -247,7 +247,7 @@ func BooksBySequence(id uint32) ([]book, *sequence, error) {
 
 func BookByID(id uint32) (*book, error) {
 	var b book
-	err := db.Get(&b, `SELECT id, title, lang, archive, filename, offset, compressed_size, uncompressed_size, crc32
+	err := db.Get(&b, `SELECT id, title, lang, archive, filename, `+ident(`offset`)+`, compressed_size, uncompressed_size, crc32
 			     FROM books
 			    WHERE id = ?
 				`, id)

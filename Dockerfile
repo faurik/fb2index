@@ -1,0 +1,33 @@
+# syntax=docker/dockerfile:1
+
+# Build stage: Go 1.25 matches the "go 1.25.0" directive in go.mod.
+# modernc.org/sqlite is pure Go, so CGO stays off and the result is
+# a static binary that runs on a bare alpine/scratch image.
+FROM golang:1.25-alpine AS build
+WORKDIR /src
+
+# Cache module downloads separately from source changes.
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /fb2index .
+
+# Runtime stage.
+# The app reads mysql.ini / postgres.ini from its working directory,
+# so mount config there when using an external database, e.g.:
+#   docker run -v ./postgres/postgres.ini:/data/postgres.ini ...
+FROM alpine:3.20
+RUN adduser -D -u 10001 fb2index
+WORKDIR /data
+
+COPY --from=build /fb2index /fb2index
+
+USER fb2index
+EXPOSE 8080
+
+# Flags are passed straight through, e.g.:
+#   docker run --rm -p 8080:8080 -v ./books:/data fb2index -r /data
+#   docker run --rm -p 8080:8080 -v ./data:/data fb2index -db /data/index.db
+# Without -db the metadata database lives in memory and is lost on exit.
+ENTRYPOINT ["/fb2index"]

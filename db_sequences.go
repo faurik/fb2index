@@ -56,8 +56,8 @@ func SequencesPerPage(n int) ([]sequence, int, error) {
 	err = db.Select(&sequences, `SELECT id, name
 				       FROM sequences
 				   ORDER BY name
-				      LIMIT ?, ?
-				`, offset, *sequencesPerPage)
+				      LIMIT ? OFFSET ?
+				`, *sequencesPerPage, offset)
 	if err != nil {
 		return nil, 0, err
 	}
