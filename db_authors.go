@@ -15,7 +15,7 @@ package main
 
 func updateAuthorWithBookCount(a *author) error {
 	var count int
-	err := db.Get(&count, `SELECT COUNT(book_id) FROM (
+	err := db.Get(&count, bindPlaceholders(`SELECT COUNT(book_id) FROM (
 					SELECT book_id, author_id
 					  FROM book_authors
 					 WHERE author_id = ?
@@ -24,7 +24,7 @@ func updateAuthorWithBookCount(a *author) error {
 					  FROM book_translators
 					 WHERE author_id = ?
 				) as authorQuery
-				`, a.ID, a.ID)
+				`), a.ID, a.ID)
 	if err != nil {
 		return err
 	}
@@ -59,11 +59,11 @@ func AuthorsPerPage(n int) ([]author, int, error) {
 	}
 
 	var authors []author
-	err = db.Select(&authors, `SELECT id, first_name, middle_name, last_name, nickname
+	err = db.Select(&authors, bindPlaceholders(`SELECT id, first_name, middle_name, last_name, nickname
 				     FROM authors
 				 ORDER BY last_name, first_name, nickname
 				    LIMIT ? OFFSET ?
-				`, *authorsPerPage, offset)
+				`), *authorsPerPage, offset)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -78,10 +78,10 @@ func AuthorsPerPage(n int) ([]author, int, error) {
 
 func AuthorByID(id uint32) (*author, error) {
 	var au author
-	err := db.Get(&au, `SELECT id, first_name, middle_name, last_name, nickname
+	err := db.Get(&au, bindPlaceholders(`SELECT id, first_name, middle_name, last_name, nickname
 				 FROM authors
 				WHERE id = ?
-				`, id)
+				`), id)
 	if err != nil {
 		return nil, err
 	}

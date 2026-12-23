@@ -21,12 +21,14 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strconv"
+	"strings"
 	"time"
 
 	mysql "github.com/go-sql-driver/mysql"
-	_ "github.com/jackc/pgx/v5/stdlib"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgerrcode"
+	"github.com/jackc/pgx/v5/pgconn"
+	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/jmoiron/sqlx"
 	"gitlab.com/opennota/fb2index/trigram"
 	ini "gopkg.in/ini.v1"
@@ -40,10 +42,10 @@ var (
 	ErrNoRows         = sql.ErrNoRows
 	ErrAlreadyIndexed = errors.New("already indexed")
 
-	engine          int
-	engineSqlite    = 0
-	engineMysql     = 1
-	enginePostgres  = 2
+	engine         int
+	engineSqlite   = 0
+	engineMysql    = 1
+	enginePostgres = 2
 
 	indexerType     int
 	indexerInternal = 10
@@ -67,6 +69,7 @@ type Indexer struct {
 	insertBookToAuthorStmt *sqlx.Stmt
 	insertBookToTrStmt     *sqlx.Stmt
 	insertBookToSeqStmt    *sqlx.Stmt
+	upsertIndexedFileStmt  *sqlx.Stmt
 }
 
 type TrigramIndexFile struct {
@@ -75,8 +78,11 @@ type TrigramIndexFile struct {
 	BookIndex     trigram.Index
 }
 
+// mustPreparex prepares a statement for the current engine. On PostgreSQL
+// "?" placeholders are rewritten to "$n" first, because pgx v5 sends the
+// query verbatim and PostgreSQL does not accept "?".
 func mustPreparex(tx *sqlx.Tx, sql string) *sqlx.Stmt {
-	stmt, err := tx.Preparex(sql)
+	stmt, err := tx.Preparex(bindPlaceholders(sql))
 	if err != nil {
 		panic(err)
 	}
@@ -91,6 +97,59 @@ func ident(name string) string {
 		return `"` + name + `"`
 	}
 	return "`" + name + "`"
+}
+
+// bindPlaceholders rewrites MySQL/SQLite-style "?" placeholders into
+// PostgreSQL's "$1, $2, ..." numbering. pgx v5 does not translate "?" itself,
+// so every query sent to PostgreSQL must already use "$n" placeholders.
+// It is a no-op for the other engines, so sqlite and mysql queries pass
+// through unchanged. Question marks inside single-quoted string literals
+// are left alone (doubled quotes toggle the literal state, as SQL
+// itself does).
+func bindPlaceholders(sql string) string {
+	if engine != enginePostgres {
+		return sql
+	}
+	var b strings.Builder
+	b.Grow(len(sql) + 8)
+	n := 0
+	inString := false
+	for i := 0; i < len(sql); i++ {
+		c := sql[i]
+		switch {
+		case c == '\'':
+			inString = !inString
+			b.WriteByte(c)
+		case c == '?' && !inString:
+			n++
+			b.WriteByte('$')
+			b.WriteString(strconv.Itoa(n))
+		default:
+			b.WriteByte(c)
+		}
+	}
+	return b.String()
+}
+
+// maxNameLen limits the length of names stored in the genres, authors and
+// sequences tables. A PostgreSQL btree index row must fit in about 2704
+// bytes, so a unique index over an overly long name fails on insert
+// (SQLSTATE 54000). 255 characters matches the MySQL name(255) prefix
+// limit, keeping the engines consistent.
+const maxNameLen = 255
+
+// truncateName cuts s down to at most maxNameLen characters. Counting runes
+// instead of bytes never splits a UTF-8 sequence; s is returned unchanged
+// when it is already short enough.
+func truncateName(s string) string {
+	if len(s) <= maxNameLen {
+		return s
+	}
+	r := []rune(s)
+	if len(r) <= maxNameLen {
+		return s
+	}
+	return string(r[:maxNameLen])
 }
 
 // likeOperator returns the case-insensitive substring match operator for the
@@ -119,6 +178,7 @@ func NewIndexer(jobs <-chan book) *Indexer {
 	var insertBookToAuthorStmt *sqlx.Stmt
 	var insertBookToTrStmt *sqlx.Stmt
 	var insertBookToSeqStmt *sqlx.Stmt
+	var upsertIndexedFileStmt *sqlx.Stmt
 
 	if engine == engineMysql {
 		insertGenreStmt = mustPreparex(tx, "INSERT INTO genres (name, `desc`, meta) VALUES (?, '', '')")
@@ -128,6 +188,7 @@ func NewIndexer(jobs <-chan book) *Indexer {
 		insertBookToAuthorStmt = mustPreparex(tx, "INSERT IGNORE INTO book_authors (book_id, author_id) VALUES (?, ?)")
 		insertBookToTrStmt = mustPreparex(tx, "INSERT IGNORE INTO book_translators (book_id, author_id) VALUES (?, ?)")
 		insertBookToSeqStmt = mustPreparex(tx, "INSERT IGNORE INTO book_sequences (book_id, sequence_id, number) VALUES (?, ?, ?)")
+		upsertIndexedFileStmt = mustPreparex(tx, "INSERT INTO indexed_files (path, size, mtime, indexed_at) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE size = VALUES(size), mtime = VALUES(mtime), indexed_at = VALUES(indexed_at)")
 	} else if engine == enginePostgres {
 		// "desc" and "offset" are reserved words in PostgreSQL and must be quoted.
 		insertGenreStmt = mustPreparex(tx, `INSERT INTO genres (name, "desc", meta) VALUES (?, '', '') ON CONFLICT (name) DO NOTHING`)
@@ -137,6 +198,7 @@ func NewIndexer(jobs <-chan book) *Indexer {
 		insertBookToAuthorStmt = mustPreparex(tx, "INSERT INTO book_authors (book_id, author_id) VALUES (?, ?) ON CONFLICT DO NOTHING")
 		insertBookToTrStmt = mustPreparex(tx, "INSERT INTO book_translators (book_id, author_id) VALUES (?, ?) ON CONFLICT DO NOTHING")
 		insertBookToSeqStmt = mustPreparex(tx, "INSERT INTO book_sequences (book_id, sequence_id, number) VALUES (?, ?, ?) ON CONFLICT DO NOTHING")
+		upsertIndexedFileStmt = mustPreparex(tx, `INSERT INTO indexed_files (path, size, mtime, indexed_at) VALUES (?, ?, ?, ?) ON CONFLICT (path) DO UPDATE SET size = EXCLUDED.size, mtime = EXCLUDED.mtime, indexed_at = EXCLUDED.indexed_at`)
 	} else {
 		insertGenreStmt = mustPreparex(tx, "INSERT INTO genres (name, `desc`, meta) VALUES (?, '', '')")
 		insertBookStmt = mustPreparex(tx, "INSERT INTO books (title, lang, archive, filename, offset, compressed_size, uncompressed_size, crc32) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
@@ -145,6 +207,7 @@ func NewIndexer(jobs <-chan book) *Indexer {
 		insertBookToAuthorStmt = mustPreparex(tx, "INSERT OR IGNORE INTO book_authors (book_id, author_id) VALUES (?, ?)")
 		insertBookToTrStmt = mustPreparex(tx, "INSERT OR IGNORE INTO book_translators (book_id, author_id) VALUES (?, ?)")
 		insertBookToSeqStmt = mustPreparex(tx, "INSERT OR IGNORE INTO book_sequences (book_id, sequence_id, number) VALUES (?, ?, ?)")
+		upsertIndexedFileStmt = mustPreparex(tx, "INSERT INTO indexed_files (path, size, mtime, indexed_at) VALUES (?, ?, ?, ?) ON CONFLICT(path) DO UPDATE SET size = excluded.size, mtime = excluded.mtime, indexed_at = excluded.indexed_at")
 	}
 
 	d := &Indexer{
@@ -163,6 +226,7 @@ func NewIndexer(jobs <-chan book) *Indexer {
 		insertBookToAuthorStmt: insertBookToAuthorStmt,
 		insertBookToTrStmt:     insertBookToTrStmt,
 		insertBookToSeqStmt:    insertBookToSeqStmt,
+		upsertIndexedFileStmt:  upsertIndexedFileStmt,
 	}
 
 	go d.worker()
@@ -185,12 +249,21 @@ func (d *Indexer) Close() error {
 	_ = d.insertBookToAuthorStmt.Close()
 	_ = d.insertBookToTrStmt.Close()
 	_ = d.insertBookToSeqStmt.Close()
+	_ = d.upsertIndexedFileStmt.Close()
 
 	return nil
 }
 
 func buildTrigrams() {
 	// Make trigram indexes from the existing data.
+
+	// Start from empty indexes so this is a true rebuild: re-indexing
+	// deletes rows and rebuilds from the database, and adding trigrams on
+	// top of old entries would duplicate IDs and leave deleted books
+	// searchable.
+	trgmAuthorIndex = trigram.NewIndex()
+	trgmSequenceIndex = trigram.NewIndex()
+	trgmBookIndex = trigram.NewIndex()
 
 	// Authors
 
@@ -245,19 +318,19 @@ func buildTrigrams() {
 		panic(err)
 	}
 
-	authorsStmt, err := db.Preparex("SELECT author_id FROM book_authors WHERE book_id = ? ORDER BY author_id")
+	authorsStmt, err := db.Preparex(bindPlaceholders("SELECT author_id FROM book_authors WHERE book_id = ? ORDER BY author_id"))
 	if err != nil {
 		panic(err)
 	}
 	defer authorsStmt.Close()
 
-	translatorsStmt, err := db.Preparex("SELECT author_id FROM book_translators WHERE book_id = ? ORDER BY author_id")
+	translatorsStmt, err := db.Preparex(bindPlaceholders("SELECT author_id FROM book_translators WHERE book_id = ? ORDER BY author_id"))
 	if err != nil {
 		panic(err)
 	}
 	defer translatorsStmt.Close()
 
-	sequencesStmt, err := db.Preparex("SELECT sequence_id FROM book_sequences WHERE book_id = ? ORDER BY sequence_id")
+	sequencesStmt, err := db.Preparex(bindPlaceholders("SELECT sequence_id FROM book_sequences WHERE book_id = ? ORDER BY sequence_id"))
 	if err != nil {
 		panic(err)
 	}
@@ -395,23 +468,98 @@ func initDB() {
 		db.MustExec(sqliteSchema)
 	}
 
-	if indexerType == indexerInternal {
-		if *indexFile != "" {
-			if _, err := os.Stat(*indexFile); os.IsNotExist(err) {
-				buildTrigrams()
-				if err := saveTrigrams(); err != nil {
-					log.Printf("Error saving index: %v", err)
-				}
-			} else {
-				if err := loadTrigrams(); err != nil {
-					log.Printf("Error loading index: %v; rebuilding from scratch...", err)
-					buildTrigrams()
-				}
+	initIndexedFiles()
+}
+
+// initTrigrams builds or loads the in-memory trigram indexes. If rebuild is
+// true, a stored index file is ignored and the indexes are rebuilt from the
+// database — needed after rows were deleted for re-indexing, because the
+// stored file still contains trigrams of the deleted books.
+func initTrigrams(rebuild bool) {
+	if indexerType != indexerInternal {
+		return
+	}
+	if rebuild {
+		buildTrigrams()
+		return
+	}
+	if *indexFile != "" {
+		if _, err := os.Stat(*indexFile); os.IsNotExist(err) {
+			buildTrigrams()
+			if err := saveTrigrams(); err != nil {
+				log.Printf("Error saving index: %v", err)
 			}
 		} else {
-			buildTrigrams()
+			if err := loadTrigrams(); err != nil {
+				log.Printf("Error loading index: %v; rebuilding from scratch...", err)
+				buildTrigrams()
+			}
+		}
+	} else {
+		buildTrigrams()
+	}
+}
+
+// deleteIndexedArchive removes all database rows belonging to one archive
+// file: its book row(s) and the links in book_genres, book_authors,
+// book_translators and book_sequences. There are no cascade foreign keys,
+// so the link tables must be cleaned up explicitly. Used before re-indexing
+// a changed file so that metadata edits take effect.
+func deleteIndexedArchive(archive string) error {
+	var ids []uint32
+	if err := db.Select(&ids, bindPlaceholders("SELECT id FROM books WHERE archive = ?"), archive); err != nil {
+		return err
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
+	args := make([]any, len(ids))
+	for i, id := range ids {
+		args[i] = id
+	}
+	for _, table := range []string{"book_genres", "book_authors", "book_translators", "book_sequences"} {
+		if _, err := db.Exec(bindPlaceholders("DELETE FROM "+table+" WHERE book_id IN ("+placeholders+")"), args...); err != nil {
+			return err
 		}
 	}
+
+	_, err := db.Exec(bindPlaceholders("DELETE FROM books WHERE archive = ?"), archive)
+	return err
+}
+
+// initIndexedFiles ensures the indexed_files state table exists. It is also
+// executed for pre-existing databases (created before the table was added),
+// so no manual schema update is needed when upgrading.
+func initIndexedFiles() {
+	var ddl string
+	switch engine {
+	case engineMysql:
+		ddl = `CREATE TABLE IF NOT EXISTS indexed_files (
+			id INTEGER PRIMARY KEY AUTO_INCREMENT,
+			path VARCHAR(512),
+			size BIGINT,
+			mtime BIGINT,
+			indexed_at BIGINT,
+			UNIQUE (path(255))
+		) CHARACTER SET UTF8MB4 COLLATE UTF8MB4_unicode_ci`
+	case enginePostgres:
+		ddl = `CREATE TABLE IF NOT EXISTS indexed_files (
+			path TEXT PRIMARY KEY,
+			size BIGINT,
+			mtime BIGINT,
+			indexed_at BIGINT
+		)`
+	default:
+		ddl = `CREATE TABLE IF NOT EXISTS indexed_files (
+			path TEXT PRIMARY KEY,
+			size INTEGER,
+			mtime INTEGER,
+			indexed_at INTEGER
+		)`
+	}
+	db.MustExec(ddl)
 }
 
 func saveTrigrams() error {
@@ -454,14 +602,32 @@ func loadTrigrams() error {
 func (d *Indexer) worker() {
 	defer close(d.done)
 
+	failed := make(map[string]bool)
 	for book := range d.jobs {
 		err := d.indexBook(book)
-		if err != nil {
-			if err == ErrAlreadyIndexed {
-				log.Printf("%s/%s: already indexed", book.Archive, book.Filename)
-			} else {
-				log.Printf("%s/%s: failed to add book: %v", book.Archive, book.Filename, err)
+		switch {
+		case err == nil:
+		case err == ErrAlreadyIndexed:
+			log.Printf("%s/%s: already indexed", book.Archive, book.Filename)
+		default:
+			log.Printf("%s/%s: failed to add book: %v", book.Archive, book.Filename, err)
+			failed[book.Archive] = true
+		}
+		if err == nil || err == ErrAlreadyIndexed {
+			// Record the archive's signature in the same transaction as
+			// the book rows, so the next run can skip it. "already
+			// indexed" also means the archive is present in the database.
+			if uerr := d.upsertIndexedFile(book); uerr != nil {
+				log.Printf("%s: failed to record indexing state: %v", book.Archive, uerr)
 			}
+		}
+	}
+
+	// Archives that had at least one book fail to insert are not recorded
+	// as indexed, so the next run retries them.
+	for archive := range failed {
+		if _, err := d.tx.Exec(bindPlaceholders("DELETE FROM indexed_files WHERE path = ?"), archive); err != nil {
+			log.Printf("%s: failed to clear indexing state: %v", archive, err)
 		}
 	}
 
@@ -477,6 +643,15 @@ func (d *Indexer) worker() {
 func (d *Indexer) lastInsertID() (id uint32, err error) {
 	err = d.lastInsertIDStmt.Get(&id)
 	return
+}
+
+// upsertIndexedFile records the archive's signature (size in bytes and
+// modification time as Unix nanoseconds, observed when the file was
+// collected) in the indexed_files table. It runs inside the indexer
+// transaction, so the state row is committed together with the book rows.
+func (d *Indexer) upsertIndexedFile(b book) error {
+	_, err := d.upsertIndexedFileStmt.Exec(b.Archive, b.Size, b.Mtime, time.Now().Unix())
+	return err
 }
 
 func (d *Indexer) getOrInsertGenre(g string) (id uint32, inserted bool, err error) {
@@ -495,6 +670,14 @@ func (d *Indexer) getOrInsertGenre(g string) (id uint32, inserted bool, err erro
 }
 
 func (d *Indexer) getOrInsertAuthor(a author) (id uint32, inserted bool, err error) {
+	// Same PostgreSQL btree row size limit as for sequences: the unique
+	// index spans all four name columns, so cap every component before
+	// looking it up or inserting it. Truncating before the SELECT keeps
+	// dedup consistent.
+	a.FirstName = truncateName(a.FirstName)
+	a.MiddleName = truncateName(a.MiddleName)
+	a.LastName = truncateName(a.LastName)
+	a.Nickname = truncateName(a.Nickname)
 	err = d.authorStmt.Get(&id, a.LastName, a.FirstName, a.MiddleName, a.Nickname)
 	if err != sql.ErrNoRows {
 		return
@@ -510,6 +693,11 @@ func (d *Indexer) getOrInsertAuthor(a author) (id uint32, inserted bool, err err
 }
 
 func (d *Indexer) getOrInsertSequence(name string) (id uint32, inserted bool, err error) {
+	// PostgreSQL's btree unique index rejects rows larger than ~2704 bytes
+	// (SQLSTATE 54000), so cap the name length before looking it up or
+	// inserting it. Truncating before the SELECT keeps dedup consistent:
+	// two books sharing the first 255 characters map to the same sequence.
+	name = truncateName(name)
 	err = d.sequenceStmt.Get(&id, name)
 	if err != sql.ErrNoRows {
 		return
@@ -537,7 +725,13 @@ func (d *Indexer) indexBook(b book) error {
 				return ErrAlreadyIndexed
 			}
 		default:
-			if sqlErr, ok := err.(*sqlite3.Error); ok && sqlErr.Code() == sqlite3lib.SQLITE_CONSTRAINT {
+			// SQLite reports extended result codes: a unique violation is
+			// SQLITE_CONSTRAINT_UNIQUE (2067), whose primary code in the low
+			// byte is SQLITE_CONSTRAINT (19). Mask down to the primary code so
+			// any constraint violation from the insert (the book is already
+			// indexed) is recognized as ErrAlreadyIndexed.
+			var sqliteErr *sqlite3.Error
+			if errors.As(err, &sqliteErr) && sqliteErr.Code()&0xff == sqlite3lib.SQLITE_CONSTRAINT {
 				return ErrAlreadyIndexed
 			}
 		}

@@ -14,6 +14,18 @@ CREATE TABLE IF NOT EXISTS books (
                                 INDEX books_title_idx (title(255))
                         ) CHARACTER SET UTF8MB4 COLLATE UTF8MB4_unicode_ci;
 
+-- State of files seen by the last indexing run, used for incremental re-indexing.
+-- size is the file size in bytes, mtime is the modification time as Unix
+-- nanoseconds, indexed_at is the indexing time as Unix seconds.
+CREATE TABLE IF NOT EXISTS indexed_files (
+                                id              INTEGER PRIMARY KEY AUTO_INCREMENT,
+                                path            VARCHAR(512),
+                                size            BIGINT,
+                                mtime           BIGINT,
+                                indexed_at      BIGINT,
+                                UNIQUE (path(255))
+                        ) CHARACTER SET UTF8MB4 COLLATE UTF8MB4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS genres (
                                 id              INTEGER PRIMARY KEY AUTO_INCREMENT,
                                 name            TEXT,

@@ -1,7 +1,6 @@
 .git
 .idea
 testdata
-cache
 *.exe
 *.html
 .dockerignore

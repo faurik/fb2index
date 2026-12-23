@@ -6,11 +6,8 @@
 FROM golang:1.25-alpine AS build
 WORKDIR /src
 
-# Cache module downloads separately from source changes.
-COPY go.mod go.sum ./
-RUN go mod download
-
 COPY . .
+RUN go mod download
 RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /fb2index .
 
 # Runtime stage.

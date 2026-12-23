@@ -11,6 +11,14 @@ an external MySQL or PostgreSQL server. See [README.ru.md](README.ru.md)
 (the Russian documentation is the most complete) for configuration files,
 server setup, and schema loading instructions.
 
+Incremental re-indexing works only with a persistent database: fb2index
+remembers the size and modification time of every indexed file (table
+`indexed_files`) and re-indexes only new or changed files on the next run,
+cleaning up rows of files that disappeared. The default in-memory database
+is lost on every run, so all files are re-parsed each time. To force a full
+re-index against a persistent database, pass `-reindex`: existing rows are
+deleted first, then every file is indexed from scratch.
+
 ## Docker
 
 A multi-stage `Dockerfile` is included; build and run it like this:

@@ -18,10 +18,45 @@ import (
 	"io"
 	"net/http"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jmoiron/sqlx"
 )
+
+func TestIndexedFilesTable(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.db")
+	ldb, err := sqlx.Connect("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ldb.Close()
+
+	engine = engineSqlite
+	db = ldb
+
+	// Must be idempotent: the table already exists after the first call.
+	initIndexedFiles()
+	initIndexedFiles()
+
+	var count int
+	err = db.Get(&count, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'indexed_files'")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if count != 1 {
+		t.Fatalf("want indexed_files table to exist, got %d", count)
+	}
+
+	// The table must accept a state row.
+	_, err = db.Exec("INSERT INTO indexed_files (path, size, mtime, indexed_at) VALUES (?, ?, ?, ?)",
+		"test.fb2", int64(123), int64(456), int64(789))
+	if err != nil {
+		t.Fatal(err)
+	}
+}
 
 func TestBasicFunctionality(t *testing.T) {
 	if err := exec.Command("go", "build").Run(); err != nil {

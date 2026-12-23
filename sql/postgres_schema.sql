@@ -23,6 +23,16 @@ CREATE TABLE IF NOT EXISTS books (
                                 UNIQUE (archive, filename)
                         );
 
+-- State of files seen by the last indexing run, used for incremental re-indexing.
+-- size is the file size in bytes, mtime is the modification time as Unix
+-- nanoseconds, indexed_at is the indexing time as Unix seconds.
+CREATE TABLE IF NOT EXISTS indexed_files (
+                                path            TEXT PRIMARY KEY,
+                                size            BIGINT,
+                                mtime           BIGINT,
+                                indexed_at      BIGINT
+                        );
+
 CREATE TABLE IF NOT EXISTS genres (
                                 id              SERIAL PRIMARY KEY,
                                 name            TEXT,

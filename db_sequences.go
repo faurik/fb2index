@@ -15,10 +15,10 @@ package main
 
 func updateSequenceWithBookCount(s *sequence) error {
 	var count int
-	err := db.Get(&count, `SELECT COUNT(book_id)
+	err := db.Get(&count, bindPlaceholders(`SELECT COUNT(book_id)
 				 FROM book_sequences
 				WHERE sequence_id = ?
-				`, s.ID)
+				`), s.ID)
 	if err != nil {
 		return err
 	}
@@ -53,11 +53,11 @@ func SequencesPerPage(n int) ([]sequence, int, error) {
 	}
 
 	var sequences []sequence
-	err = db.Select(&sequences, `SELECT id, name
+	err = db.Select(&sequences, bindPlaceholders(`SELECT id, name
 				       FROM sequences
 				   ORDER BY name
 				      LIMIT ? OFFSET ?
-				`, *sequencesPerPage, offset)
+				`), *sequencesPerPage, offset)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -72,7 +72,7 @@ func SequencesPerPage(n int) ([]sequence, int, error) {
 
 func SequenceByID(id uint32) (*sequence, error) {
 	var s sequence
-	err := db.Get(&s, "SELECT id, name FROM sequences WHERE id = ?", id)
+	err := db.Get(&s, bindPlaceholders("SELECT id, name FROM sequences WHERE id = ?"), id)
 	if err != nil {
 		return nil, err
 	}

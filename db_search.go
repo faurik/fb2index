@@ -72,7 +72,7 @@ func Search(query string) (authors []author, sequences []sequence, books []book,
 
 	case indexerLike:
 		var authorsList []author
-		err := db.Select(&authorsList, `	SELECT 
+		err := db.Select(&authorsList, bindPlaceholders(`	SELECT 
 					    id, first_name, middle_name, last_name, nickname 
 					FROM 
 					    authors 
@@ -81,7 +81,7 @@ func Search(query string) (authors []author, sequences []sequence, books []book,
 					    middle_name `+likeOperator()+` ? OR
 					    last_name `+likeOperator()+` ? OR
 					    nickname `+likeOperator()+` ?
-					ORDER BY id`,
+					ORDER BY id`),
 			"%"+query+"%",
 			"%"+query+"%",
 			"%"+query+"%",
@@ -92,26 +92,26 @@ func Search(query string) (authors []author, sequences []sequence, books []book,
 		authors = authorsList
 
 		var sequenceList []sequence
-		err = db.Select(&sequenceList, `SELECT 
+		err = db.Select(&sequenceList, bindPlaceholders(`SELECT 
 					    id, name 
 					FROM 
 					    sequences 
 					WHERE
 					    name `+likeOperator()+` ?
-					ORDER BY id`, "%"+query+"%")
+					ORDER BY id`), "%"+query+"%")
 		if err != nil {
 			log.Fatal(err)
 		}
 		sequences = sequenceList
 
 		var booksList []book
-		err = db.Select(&booksList, `SELECT 
+		err = db.Select(&booksList, bindPlaceholders(`SELECT 
 					    id, title 
 					FROM 
 					    books 
 					WHERE
 					    title `+likeOperator()+` ?
-					ORDER BY id`, "%"+query+"%")
+					ORDER BY id`), "%"+query+"%")
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -119,39 +119,39 @@ func Search(query string) (authors []author, sequences []sequence, books []book,
 		var complexBooksList []book
 		for _, b := range booksList {
 			var bookAuthors []author
-			err := db.Select(&bookAuthors, `SELECT 
+			err := db.Select(&bookAuthors, bindPlaceholders(`SELECT 
 						authors.id, authors.first_name, authors.middle_name, authors.last_name, authors.nickname 
 					    FROM 
 						authors, book_authors
 					    WHERE 
 						book_authors.book_id = ? AND book_authors.author_id = authors.id 
-					    ORDER BY book_authors.author_id`, b.ID)
+					    ORDER BY book_authors.author_id`), b.ID)
 			if err != nil {
 				log.Fatal(err)
 			}
 			b.Authors = bookAuthors
 
 			var bookTranslators []author
-			err = db.Select(&bookTranslators, `SELECT 
+			err = db.Select(&bookTranslators, bindPlaceholders(`SELECT 
 						    authors.id, authors.first_name, authors.middle_name, authors.last_name, authors.nickname 
 						FROM 
 						    authors, book_translators 
 						WHERE 
 						    book_translators.book_id = ? AND book_translators.author_id = authors.id 
-						ORDER BY book_translators.author_id`, b.ID)
+						ORDER BY book_translators.author_id`), b.ID)
 			if err != nil {
 				log.Fatal(err)
 			}
 			b.Translators = bookTranslators
 
 			var bookSequences []sequence
-			err = db.Select(&bookSequences, `SELECT 
+			err = db.Select(&bookSequences, bindPlaceholders(`SELECT 
 						    sequences.id, sequences.name 
 						FROM 
 						    sequences, book_sequences 
 						WHERE 
 						    book_sequences.book_id = ? AND book_sequences.sequence_id = sequences.id
-						ORDER BY sequence_id`, b.ID)
+						ORDER BY sequence_id`), b.ID)
 			if err != nil {
 				log.Fatal(err)
 			}

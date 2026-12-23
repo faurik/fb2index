@@ -18,7 +18,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
@@ -31,6 +30,7 @@ var (
 	indexFile         = flag.String("idxfile", "", "Index file name to store (if it doesn't exist) or load")
 	addr              = flag.String("http", "127.0.0.1:8080", "HTTP service [address][:port]")
 	recursive         = flag.Bool("r", false, "Recursively search for .zip files")
+	reindex           = flag.Bool("reindex", false, "Re-index all files from scratch, deleting their existing rows first")
 	parallel          = flag.Int("j", runtime.NumCPU(), "Number of parallel jobs")
 	languages         = flag.String("l", "", "Comma-separated languages (default: all)")
 	allowAllLanguages = flag.Bool("a", false, "Accept all language codes, even invalid ones (non-lowercase, more than 2 letters etc.)")
@@ -50,22 +50,6 @@ var (
 
 func isRegular(fi os.FileInfo) bool {
 	return fi.Mode()&os.ModeType == 0
-}
-
-func walker(index func(string)) filepath.WalkFunc {
-	return func(path string, fi os.FileInfo, _ error) error {
-		if !isRegular(fi) {
-			return nil
-		}
-
-		if !strings.HasSuffix(path, ".zip") && !strings.HasSuffix(path, ".fb2") {
-			return nil
-		}
-
-		index(path)
-
-		return nil
-	}
 }
 
 func main() {
@@ -117,28 +101,80 @@ func main() {
 
 	start := time.Now()
 
-	for _, path := range flag.Args() {
-		if *recursive {
-			fi, err := os.Stat(path)
-			if err != nil {
-				log.Printf("%s: stat: %v", path, err)
-				continue
-			}
+	// Collect all indexable files up front with their cheap signatures
+	// (size + mtime) and compare them against the state stored by the
+	// previous run; only new and changed files are indexed below.
+	files := collectFileStats(flag.Args(), *recursive)
 
-			if fi.IsDir() {
-				if err := filepath.Walk(path, walker(index)); err != nil {
-					log.Printf("%s: %v", path, err)
-				}
-				continue
-			}
-		}
+	state, err := loadIndexedFiles()
+	if err != nil {
+		log.Printf("failed to load indexing state: %v", err)
+		state = make(map[string]indexedFile)
+	}
+	changes := classifyFiles(files, state)
 
-		if !strings.HasSuffix(path, ".zip") && !strings.HasSuffix(path, ".fb2") {
-			log.Printf("%s: not an indexable file", path)
+	// -reindex: full wipe-and-refill. Every collected file is treated as
+	// changed, so its old rows are deleted and the file is re-parsed;
+	// files never indexed simply have no rows to delete. This refreshes
+	// metadata and repairs the index without growing the book count.
+	if *reindex {
+		log.Printf("reindex requested: re-indexing all %d collected file(s) from scratch", len(files))
+		all := make([]fileStat, 0, len(files))
+		all = append(all, changes.New...)
+		all = append(all, changes.Changed...)
+		all = append(all, changes.Unchanged...)
+		changes.New = nil
+		changes.Changed = all
+		changes.Unchanged = nil
+	}
+
+	log.Printf("%d file(s): %d new, %d changed, %d unchanged, %d removed",
+		len(files), len(changes.New), len(changes.Changed), len(changes.Unchanged), len(changes.Removed))
+
+	// For changed archives, remove their old rows first (there are no
+	// cascade foreign keys, so deleteIndexedArchive cleans up the link
+	// tables too), then rebuild the trigram indexes from the database so
+	// that deleted books don't linger in them.
+	rebuilt := false
+	for _, f := range changes.Changed {
+		if err := deleteIndexedArchive(f.Path); err != nil {
+			log.Printf("%s: failed to remove old rows: %v", f.Path, err)
 			continue
 		}
+		rebuilt = true
+	}
 
-		index(path)
+	// Files that disappeared from disk: remove their rows from the DB and
+	// the state table. Shared genres/authors/sequences are left alone —
+	// other books may still use them. A state path that still exists on
+	// disk but wasn't collected this run (e.g. because a different subset
+	// of paths was scanned) is kept.
+	for _, path := range changes.Removed {
+		if _, err := os.Stat(path); err == nil {
+			continue
+		} else if !os.IsNotExist(err) {
+			log.Printf("%s: stat: %v", path, err)
+			continue
+		}
+		if err := deleteIndexedArchive(path); err != nil {
+			log.Printf("%s: failed to remove rows: %v", path, err)
+			continue
+		}
+		if err := removeIndexedFileState(path); err != nil {
+			log.Printf("%s: failed to remove state row: %v", path, err)
+			continue
+		}
+		rebuilt = true
+		log.Printf("%s: removed (no longer exists)", path)
+	}
+	initTrigrams(rebuilt)
+
+	// Index only new and changed files; unchanged ones are skipped.
+	for _, f := range changes.New {
+		index(f.Path)
+	}
+	for _, f := range changes.Changed {
+		index(f.Path)
 	}
 
 	close(jobs)
@@ -146,7 +182,7 @@ func main() {
 	_ = indexer.Close()
 
 	log.Printf("Indexed %d file(s) in %v", indexed, time.Since(start))
-	if indexerType == indexerInternal && *indexFile != "" && indexed > 0 {
+	if indexerType == indexerInternal && *indexFile != "" && (indexed > 0 || rebuilt) {
 		if err := saveTrigrams(); err != nil {
 			log.Print(err)
 		}

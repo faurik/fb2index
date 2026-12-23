@@ -15,10 +15,10 @@ package main
 
 func updateGenreWithBookCount(g *genre) error {
 	var count int
-	err := db.Get(&count, `SELECT COUNT(book_id)
+	err := db.Get(&count, bindPlaceholders(`SELECT COUNT(book_id)
 				 FROM book_genres
 				WHERE genre_id = ?
-				`, g.ID)
+				`), g.ID)
 	if err != nil {
 		return err
 	}

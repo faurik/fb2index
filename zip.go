@@ -34,6 +34,11 @@ type book struct {
 	fb2desc
 	CRC32 uint32
 	ID    uint32
+	// Size and Mtime are the archive's cheap signature (size in bytes,
+	// modification time as Unix nanoseconds) recorded in indexed_files
+	// after the book rows are inserted successfully.
+	Size  int64
+	Mtime int64
 }
 
 type readCloser struct {
@@ -70,6 +75,11 @@ func (b *book) OpenDeflate() (*readCloser, error) {
 }
 
 func indexZIP(name string, results chan<- book) error {
+	fi, err := os.Stat(name)
+	if err != nil {
+		return err
+	}
+
 	r, err := zip.OpenReader(name)
 	if err != nil {
 		return err
@@ -108,6 +118,8 @@ func indexZIP(name string, results chan<- book) error {
 					CompressedSize:   int64(f.CompressedSize64),
 					UncompressedSize: int64(f.UncompressedSize64),
 					CRC32:            f.CRC32,
+					Size:             fi.Size(),
+					Mtime:            fi.ModTime().UnixNano(),
 				}
 			}
 		}()
@@ -159,6 +171,8 @@ func indexFB2(name string, results chan<- book) error {
 		CompressedSize:   fi.Size(),
 		UncompressedSize: fi.Size(),
 		CRC32:            crc32.ChecksumIEEE(content),
+		Size:             fi.Size(),
+		Mtime:            fi.ModTime().UnixNano(),
 	}
 	return nil
 }
