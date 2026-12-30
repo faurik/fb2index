@@ -377,7 +377,15 @@ func parseBinary(d xml.TokenReader) ([]byte, error) {
 
 		switch tok := tok.(type) {
 		case xml.CharData:
-			buf.Write(tok)
+			// Base64 payload may be split over several lines with
+			// indentation; drop all whitespace before decoding.
+			for _, c := range tok {
+				switch c {
+				case ' ', '\t', '\r', '\n':
+				default:
+					buf.WriteByte(c)
+				}
+			}
 		case xml.EndElement:
 			if tok.Name.Local == "binary" {
 				return io.ReadAll(base64.NewDecoder(base64.StdEncoding, &buf))

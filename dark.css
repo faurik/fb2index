@@ -1,32 +1,38 @@
+/*
+ * fb2index — optional dark-mode companion stylesheet.
+ *
+ * Dark mode is built into the design system: design.css remaps all color
+ * tokens under @media (prefers-color-scheme: dark), so the UI already adapts
+ * without this file. Pass this file with -css dark.css for the extra
+ * dark-only touches below (it is served as /external.css and loaded after
+ * the built-in styles, so its rules win).
+ *
+ * All rules are wrapped in the same media query, so this file is inert in
+ * light mode and safe to load unconditionally.
+ */
+
 @media (prefers-color-scheme: dark) {
-    body {
-        background-color: #333;
-        color: #ccc;
-    }
-    .book:nth-child(even) {
-        background-color: #555;
-    }
-    .author:nth-child(even) {
-        background-color: #555;
-    }
-    .sequence:nth-child(even) {
-        background-color: #555;
-    }
-    a {
-        color: #4c4;
-    }
-    .parlink {
-        color: #4c4;
-    }
-    a:visited {
-        color: #cc0;
-    }
-    input {
-        background-color: #333;
-        color: #ccc;
-        border: 1px solid #999;
-    }
-    img {
-        background-color: #999;
-    }
+  /* Dim book covers slightly so they don't glare against the dark page. */
+  .book-cover {
+    filter: brightness(0.9);
+  }
+
+  /* The "no cover" placeholder blends better on the dark surface. */
+  img[src$="no-cover.png"] {
+    opacity: 0.8;
+  }
+
+  /* Reader content: soften links inside converted book HTML. */
+  .content a {
+    color: var(--clr-accent);
+  }
+
+  /* Paragraph anchors in the reader stay readable on dark. */
+  .parlink {
+    color: var(--clr-text-muted);
+  }
+
+  .parlink:hover {
+    color: var(--clr-accent);
+  }
 }

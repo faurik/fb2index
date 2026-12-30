@@ -13,6 +13,8 @@
 
 package main
 
+import "sort"
+
 func updateGenreWithBookCount(g *genre) error {
 	var count int
 	err := db.Get(&count, bindPlaceholders(`SELECT COUNT(book_id)
@@ -54,4 +56,31 @@ func Genres() ([]genre, error) {
 	}
 
 	return genres, nil
+}
+
+// GenresWithBooks returns only the genres that have at least one
+// indexed book, sorted by book count (descending) and then by name.
+// It is used for the genre shortcuts on the catalog page, which
+// must not offer genres with nothing to show.
+func GenresWithBooks() ([]genre, error) {
+	genres, err := Genres()
+	if err != nil {
+		return nil, err
+	}
+
+	withBooks := make([]genre, 0, len(genres))
+	for _, g := range genres {
+		if g.BookCount > 0 {
+			withBooks = append(withBooks, g)
+		}
+	}
+
+	sort.SliceStable(withBooks, func(i, j int) bool {
+		if withBooks[i].BookCount != withBooks[j].BookCount {
+			return withBooks[i].BookCount > withBooks[j].BookCount
+		}
+		return withBooks[i].Name < withBooks[j].Name
+	})
+
+	return withBooks, nil
 }

@@ -1,0 +1,95 @@
+/*
+ * fb2index design system — single source of truth for the UI.
+ *
+ * Dark navy theme is the default. A warm light theme is applied by
+ * html[data-theme="light"] (set by the theme switch, persisted in
+ * localStorage under "fb2index-theme").
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* ---- Palette: dark navy surfaces, lime + lavender accents ---- */
+  --clr-bg:             #0E1019; /* main background                    */
+  --clr-bg-sidebar:     #10111C; /* sidebar surface                    */
+  --clr-bg-alt:         #191C29; /* secondary surfaces (cards, panels) */
+  --clr-bg-raised:      #202334; /* raised surfaces (inputs, hovers)   */
+  --clr-border:         #303347; /* hairline borders, dividers         */
+
+  --clr-text:           #F5F5FA; /* primary text                       */
+  --clr-text-secondary: #B4B6C7; /* secondary text                     */
+  --clr-text-muted:     #83879C; /* muted text (meta, hints)           */
+
+  --clr-accent:         #C7FA65; /* bright lime — active, primary CTA  */
+  --clr-accent-hover:   #D8FF8F; /* lime hover (brightens on dark)     */
+  --clr-accent-soft:    #262E14; /* subtle lime tint (hover backgrounds) */
+  --clr-on-accent:      #12160D; /* text on lime surfaces              */
+  --clr-accent-2:       #B99AF3; /* soft lavender — secondary accent   */
+
+  /* ---- Typography ---- */
+  --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+               "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --font-reader: Georgia, "Times New Roman", "Noto Serif", serif;
+  --fs-base:    1rem;      /* 16px */
+  --fs-sm:      0.875rem;  /* 14px — meta lines, nav, buttons */
+  --fs-xs:      0.75rem;   /* 12px — badges, hints */
+  --fs-h1:      2.25rem;
+  --fs-h2:      1.375rem;
+  --lh-body:    1.6;
+  --lh-heading: 1.25;
+  --fw-regular: 400;
+  --fw-medium:  500;
+  --fw-bold:    600;
+
+  /* ---- Spacing (8px-based system, 4px half-step) ---- */
+  --space-1:  4px;
+  --space-2:  8px;
+  --space-3:  12px;
+  --space-4:  16px;
+  --space-6:  24px;
+  --space-8:  32px;
+  --space-10: 40px;
+  --page-max-width: 960px; /* centered content column */
+  --sidebar-width: 224px;
+
+  /* ---- Border radius (10–14px system) ---- */
+  --radius-sm:   8px;
+  --radius-md:   12px;
+  --radius-lg:   14px;
+  --radius-pill: 999px;
+
+  /* ---- Misc ---- */
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.25);
+  --transition:  0.18s ease;
+}
+
+/* ---- Warm light theme ---- */
+html[data-theme="light"] {
+  color-scheme: light;
+
+  --clr-bg:             #FAF7F2; /* warm white page background         */
+  --clr-bg-sidebar:     #F3F0E9; /* warm sidebar                       */
+  --clr-bg-alt:         #F1EDE4; /* warm secondary surfaces            */
+  --clr-bg-raised:      #FFFFFF; /* raised surfaces                    */
+  --clr-border:         #E2DDD1; /* soft borders                       */
+
+  --clr-text:           #2B2924; /* dark warm text                     */
+  --clr-text-secondary: #57534A;
+  --clr-text-muted:     #8B8579;
+
+  --clr-accent:         #2E7D32; /* deeper green for contrast on white */
+  --clr-accent-hover:   #1B5E20;
+  --clr-accent-soft:    #E4F1E5;
+  --clr-on-accent:      #FFFFFF;
+  --clr-accent-2:       #6D4FBF; /* deeper lavender                    */
+
+  --shadow-card: 0 1px 4px rgba(43, 41, 36, 0.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
+}

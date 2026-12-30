@@ -94,7 +94,7 @@ func testFrom(t *testing.T, dir string) {
 	if !bytes.Contains(data, []byte("</html>")) {
 		t.Fatalf("%s: got incomplete HTML\n", dir)
 	}
-	if !bytes.Contains(data, []byte(`<div class="book">`)) {
+	if !bytes.Contains(data, []byte(`class="book-card"`)) {
 		t.Fatalf("%s: want a book in the list, got none\n", dir)
 	}
 
@@ -139,7 +139,7 @@ func testFrom(t *testing.T, dir string) {
 	if !bytes.Contains(data, []byte("</html>")) {
 		t.Fatalf("%s: got incomplete HTML\n", dir)
 	}
-	if !bytes.Contains(data, []byte(`<div class="book">`)) {
+	if !bytes.Contains(data, []byte(`class="book-card"`)) {
 		t.Fatalf("%s: want a search result, got none\n", dir)
 	}
 	if !bytes.Contains(data, []byte(`<a class="book-link" href="./b?id=1">Война и мир</a>`)) {

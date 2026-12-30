@@ -49,7 +49,7 @@ func checkSearch(t *testing.T, baseURL, query string, wantBooks int) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := bytes.Count(data, []byte(`<div class="book">`)); n != wantBooks {
+	if n := bytes.Count(data, []byte(`class="book-card"`)); n != wantBooks {
 		t.Fatalf("search %q: want %d book results, got %d:\n%s", query, wantBooks, n, data)
 	}
 }

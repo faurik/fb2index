@@ -1,9 +1,10 @@
 # syntax=docker/dockerfile:1
 
-# Build stage: Go 1.25 matches the "go 1.25.0" directive in go.mod.
+# Build stage: Go 1.27 matches the "go 1.27.5" directive in go.mod
+# (required by the github.com/faurik/fb2cng/v2 converter module).
 # modernc.org/sqlite is pure Go, so CGO stays off and the result is
 # a static binary that runs on a bare alpine/scratch image.
-FROM golang:1.25-alpine AS build
+FROM golang:1.27-alpine AS build
 WORKDIR /src
 
 COPY . .

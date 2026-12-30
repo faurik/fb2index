@@ -112,6 +112,28 @@ func bookDownload(w http.ResponseWriter, b *book) error {
 	return err
 }
 
+// bookDownloadEPUB serves the converted EPUB file at epubPath as an
+// attachment.
+func bookDownloadEPUB(w http.ResponseWriter, epubPath string, b *book) error {
+	f, err := os.Open(epubPath)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+
+	fi, err := f.Stat()
+	if err != nil {
+		return err
+	}
+
+	w.Header().Add("Content-Type", "application/epub+zip")
+	w.Header().Add("Content-Length", fmt.Sprint(fi.Size()))
+	w.Header().Add("Content-Disposition", fmt.Sprintf(`attachment; filename="%d.epub"`, b.ID))
+	_, err = io.Copy(w, f)
+
+	return err
+}
+
 func bookHandler(w http.ResponseWriter, r *http.Request) {
 	localizer := NewLocalizer(i18nBundle, langFromRequest(r))
 
@@ -164,6 +186,31 @@ func bookHandler(w http.ResponseWriter, r *http.Request) {
 				logError(r, err)
 				return
 			}
+		case "download_epub":
+			b, err := BookByID(id)
+			if err == ErrNoRows {
+				http.NotFound(w, r)
+				return
+			}
+			if err != nil {
+				httpError(w, r, err)
+				return
+			}
+
+			// Conversion happens before anything is written to the
+			// response, so its failures can be reported as HTTP errors.
+			epubPath, err := convertBookFB2(b)
+			if err != nil {
+				httpError(w, r, err)
+				return
+			}
+			defer os.Remove(epubPath)
+
+			err = bookDownloadEPUB(w, epubPath, b)
+			if err != nil {
+				logError(r, err)
+				return
+			}
 		default:
 			b, ann, cover, err := BookByIDWithAnnotation(id)
 			if err == ErrNoRows {
@@ -209,20 +256,74 @@ func bookHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	shortcutGenres, err := GenresWithBooks()
+	if err != nil {
+		httpError(w, r, err)
+		return
+	}
+
 	err = executeTemplate(w, "book_index", struct {
 		I18n       *Localizer
 		Books      []book
+		Genres     []genre
 		PageNumber int
 		TotalPages int
 	}{
 		localizer,
 		books,
+		shortcutGenres,
 		page,
 		totalPages,
 	})
 	if err != nil {
 		logError(r, err)
 		return
+	}
+}
+
+// dropGenreFromBooks removes the genre with the given ID from the
+// genre lists of the passed books, so that the genre page doesn't
+// repeat the current genre in every book's meta line.
+func dropGenreFromBooks(books []book, genreID uint32) {
+	for i := range books {
+		kept := books[i].Genres[:0:0]
+		for _, g := range books[i].Genres {
+			if g.ID != genreID {
+				kept = append(kept, g)
+			}
+		}
+		books[i].Genres = kept
+	}
+}
+
+// dropAuthorFromBooks removes the author with the given ID from the
+// author lists of the passed books, so that an author page doesn't
+// repeat the page's author in every book's meta line.
+func dropAuthorFromBooks(books []book, authorID uint32) {
+	for i := range books {
+		kept := books[i].Authors[:0:0]
+		for _, a := range books[i].Authors {
+			if a.ID != authorID {
+				kept = append(kept, a)
+			}
+		}
+		books[i].Authors = kept
+	}
+}
+
+// dropAuthorFromTranslators removes the author with the given ID from
+// the translator lists of the passed books, so that an author page
+// doesn't repeat the page's author in the "co-translator" line of
+// books translated by them.
+func dropAuthorFromTranslators(books []book, authorID uint32) {
+	for i := range books {
+		kept := books[i].Translators[:0:0]
+		for _, t := range books[i].Translators {
+			if t.ID != authorID {
+				kept = append(kept, t)
+			}
+		}
+		books[i].Translators = kept
 	}
 }
 
@@ -239,6 +340,9 @@ func authorHandler(w http.ResponseWriter, r *http.Request) {
 			httpError(w, r, err)
 			return
 		}
+
+		dropAuthorFromBooks(books, id)
+		dropAuthorFromTranslators(translations, id)
 
 		err = executeTemplate(w, "author", struct {
 			I18n         *Localizer
@@ -361,6 +465,8 @@ func genreHandler(w http.ResponseWriter, r *http.Request) {
 			httpError(w, r, err)
 			return
 		}
+
+		dropGenreFromBooks(books, id)
 
 		err = executeTemplate(w, "genre", struct {
 			I18n  *Localizer
@@ -512,6 +618,50 @@ func imageHandler(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func coverHandler(w http.ResponseWriter, r *http.Request) {
+	id := ID(r)
+	if id == 0 {
+		http.NotFound(w, r)
+		return
+	}
+
+	b, err := BookByID(uint32(id))
+	if err == ErrNoRows {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		httpError(w, r, err)
+		return
+	}
+
+	_, cover, err := b.AnnotationAndCover()
+	if err != nil {
+		logError(r, err)
+	}
+
+	contentType := []byte("image/png")
+	var data []byte
+	if cover != "" && cover != "no-cover.png" {
+		if ct := contentTypeCache.Get(cover); len(ct) > 0 {
+			contentType = ct
+		}
+		data = imageCache.Get(cover)
+	}
+	if data == nil {
+		// No cover in the book, or extraction failed: serve a placeholder
+		// so that lazy <img> tags never show a broken image.
+		contentType = []byte("image/png")
+		data = nocoverpng
+	}
+
+	w.Header().Add("Content-Type", string(contentType))
+	_, err = w.Write(data)
+	if err != nil {
+		logError(r, err)
+	}
+}
+
 func robotsHandler(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte("User-agent: *\nDisallow: /\n"))
 }
@@ -545,6 +695,7 @@ func listenAndServe() {
 	http.HandleFunc("/s", sequenceHandler)
 	http.HandleFunc("/search", searchHandler)
 	http.HandleFunc("/i/", imageHandler)
+	http.HandleFunc("/cover", coverHandler)
 	http.HandleFunc("/robots.txt", robotsHandler)
 	http.HandleFunc("/external.css", cssHandler)
 	log.Fatal(http.ListenAndServe(*addr, nil)) //nolint:gosec
