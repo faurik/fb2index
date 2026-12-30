@@ -7,9 +7,12 @@
 FROM golang:1.27-alpine AS build
 WORKDIR /src
 
+# Version stamped into the binary via -X main.version (see release workflow).
+ARG VERSION=dev
+
 COPY . .
 RUN go mod download
-RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /fb2index .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /fb2index .
 
 # Runtime stage.
 # The app reads mysql.ini / postgres.ini from its working directory,

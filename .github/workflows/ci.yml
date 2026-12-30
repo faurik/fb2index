@@ -1,0 +1,233 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*.*.*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: faurik/fb2index
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: gofmt
+        run: |
+          out=$(gofmt -l .)
+          if [ -n "$out" ]; then
+            echo "gofmt needed:"
+            echo "$out"
+            exit 1
+          fi
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go test
+        run: go test -cover ./...
+
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v6
+        with:
+          # Pinned to the same version as .gitlab-ci.yml; the config uses
+          # exportloopref, which was removed in golangci-lint v2.
+          version: v1.59.1
+
+  build:
+    name: Build (${{ matrix.goos }}/${{ matrix.goarch }})
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - goos: linux
+            goarch: amd64
+          - goos: linux
+            goarch: arm64
+          - goos: windows
+            goarch: amd64
+          - goos: windows
+            goarch: "386"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Resolve version
+        id: ver
+        run: echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          set -eu
+          ext=""
+          [ "$GOOS" = "windows" ] && ext=".exe"
+          out="fb2index_${VERSION#v}_${GOOS}_${GOARCH}${ext}"
+          CGO_ENABLED=0 GOOS=$GOOS GOARCH=$GOARCH \
+            go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" \
+            -o "$out" .
+          echo "OUT=$out" >> "$GITHUB_ENV"
+
+      - name: Archive
+        id: arch
+        env:
+          OUT: ${{ env.OUT }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          set -eu
+          base="${OUT%.*}"
+          if [ "${OUT##*.}" = "exe" ]; then
+            (cd "$(dirname "$OUT")" && zip -9 "$(basename "$base").zip" "$(basename "$OUT")")
+            archive="$(basename "$base").zip"
+          else
+            tar -czf "${base}.tar.gz" -C "$(dirname "$OUT")" "$(basename "$OUT")"
+            archive="$(basename "$base").tar.gz"
+          fi
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+
+      - name: Checksum
+        run: |
+          sha256sum "${{ steps.arch.outputs.archive }}" > "${{ steps.arch.outputs.archive }}.sha256"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: |
+            ${{ steps.arch.outputs.archive }}
+            ${{ steps.arch.outputs.archive }}.sha256
+
+  docker:
+    name: Docker image
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-qemu-action@v3
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
+            type=sha
+            type=edge
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.event_name != 'pull_request' }}
+          build-args: |
+            VERSION=${{ github.ref_name }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test image
+        if: github.event_name != 'pull_request'
+        run: |
+          set -eu
+          image=$(echo "${{ steps.meta.outputs.tags }}" | head -n1)
+          echo "Pulling $image"
+          docker pull "$image"
+          # Index the sample book from testdata, serve HTTP on all interfaces
+          # (the default bind is 127.0.0.1, which port publishing can't reach).
+          docker run -d --name smoke \
+            -p 127.0.0.1:8080:8080 \
+            -v "$PWD/testdata/zipped:/books:ro" \
+            "$image" -r /books -http 0.0.0.0:8080
+          ok=""
+          for i in $(seq 1 60); do
+            body=$(curl -sf http://127.0.0.1:8080/ || true)
+            if [ -n "$body" ]; then ok=1; break; fi
+            sleep 2
+          done
+          if [ -z "$ok" ]; then
+            echo "smoke test: server did not respond"
+            docker logs smoke
+            exit 1
+          fi
+          echo "smoke test: server responded"
+          echo "$body" | head -n 20
+          docker rm -f smoke >/dev/null
+
+  release:
+    name: Release
+    needs: [build, docker]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+
+      - name: Combined checksums
+        run: |
+          cd dist
+          cat *.sha256 | sort -k2 > SHA256SUMS.txt
+          rm -f *.sha256
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ${{ github.ref_name }}
+          generate_release_notes: true
+          body: |
+            ## Docker image
+
+            ```
+            docker pull ghcr.io/faurik/fb2index:${{ github.ref_name }}
+            ```
+
+            Multi-arch: linux/amd64, linux/arm64. Version tags `major.minor.patch`,
+            `major.minor`, `major`, plus `sha-*` and `edge`.
+          files: |
+            dist/*

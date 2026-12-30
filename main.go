@@ -26,6 +26,10 @@ import (
 )
 
 var (
+	// version is stamped at build time via
+	// -ldflags "-X main.version=<tag>" (see release.sh / CI workflows).
+	version = "dev"
+
 	dataSource        = flag.String("db", "file::memory:?cache=shared", "SQLite/MySQL/PostgreSQL database. Pass \"mysql\" or \"postgres\" to use an external server. See README.ru.md for details")
 	indexFile         = flag.String("idxfile", "", "Index file name to store (if it doesn't exist) or load")
 	addr              = flag.String("http", "127.0.0.1:8080", "HTTP service [address][:port]")
@@ -42,6 +46,8 @@ var (
 	cssPath = flag.String("css", "", "Use CSS file")
 
 	indexerVariant = flag.String("indexer", "internal", "How search works. Possible value: internal, like")
+
+	showVersion = flag.Bool("version", false, "Print version and exit")
 
 	allowedLanguages []string
 
@@ -60,6 +66,10 @@ func main() {
 	}
 	log.SetFlags(0)
 	flag.Parse()
+	if *showVersion {
+		fmt.Println("fb2index", version)
+		return
+	}
 	if *languages != "" {
 		allowedLanguages = strings.Split(*languages, ",")
 	}
