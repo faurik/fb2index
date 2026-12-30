@@ -56,6 +56,7 @@ function updateBookmarks(e) {
         const del = document.createElement('button');
         del.type = 'button';
         del.className = 'bm-delete';
+        del.textContent = '✕';
         del.title = '{{- $.I18n.Tr "Удалить" -}}';
         del.setAttribute('aria-label', '{{- $.I18n.Tr "Удалить" -}}');
         del.addEventListener('click', () => {
@@ -174,9 +175,6 @@ function toggleBookmarks(e) {
 }
 
 function delBookmark(href) {
-    if (!confirm('{{- $.I18n.Tr "Удалить закладку?" -}}')) {
-        return;
-    }
     const bookmarks = getBookmarks();
     setBookmarks(bookmarks.filter((b) => b.href !== href));
 }
