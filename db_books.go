@@ -155,6 +155,48 @@ func BooksByGenre(id uint32) ([]book, *genre, error) {
 	return books, &g, nil
 }
 
+func BooksByGenrePage(id uint32, n int) ([]book, int, *genre, error) {
+	var g genre
+	err := db.Get(&g, bindPlaceholders("SELECT id, name, "+ident(`desc`)+" FROM genres WHERE id = ?"), id)
+	if err != nil {
+		return nil, 0, nil, err
+	}
+
+	var count int
+	err = db.Get(&count, bindPlaceholders(`SELECT COUNT(bg.book_id)
+				   FROM book_genres bg
+				  WHERE bg.genre_id = ?
+				`), id)
+	if err != nil {
+		return nil, 0, nil, err
+	}
+
+	numPages := (count + *booksPerPage - 1) / *booksPerPage
+	offset := (n - 1) * *booksPerPage
+	if offset >= count {
+		return nil, numPages, &g, nil
+	}
+
+	var books []book
+	err = db.Select(&books, bindPlaceholders(`SELECT id, title, lang, archive, filename, `+ident(`offset`)+`, compressed_size, uncompressed_size, crc32
+				   FROM books b, book_genres bg
+				  WHERE b.id = bg.book_id
+				    AND bg.genre_id = ?
+			       ORDER BY title
+				  LIMIT ? OFFSET ?
+				`), id, *booksPerPage, offset)
+	if err != nil {
+		return nil, 0, nil, err
+	}
+
+	err = fetchBooksRelations(books)
+	if err != nil {
+		return nil, 0, nil, err
+	}
+
+	return books, numPages, &g, nil
+}
+
 func BooksByAuthor(id uint32) ([]book, []book, *author, error) {
 	var a author
 	err := db.Get(&a, bindPlaceholders(`SELECT id, first_name, middle_name, last_name, nickname

@@ -41,6 +41,9 @@ var (
 var funcs = template.FuncMap{
 	"inc": func(n int) int { return n + 1 },
 	"dec": func(n int) int { return n - 1 },
+	"hasquery": func(s string) bool {
+		return strings.Contains(s, "?")
+	},
 	"prmeta": func(genres []genre, index int) string {
 		if index == 0 {
 			return ""
@@ -117,7 +120,7 @@ func mustParse(data ...string) *template.Template {
 
 func init() {
 	for name, source := range templateSources {
-		if name == "book_index" || name == "author_index" || name == "sequence_index" {
+		if name == "book_index" || name == "author_index" || name == "sequence_index" || name == "genre" {
 			templates[name] = mustParse(source, pager, base)
 		} else {
 			templates[name] = mustParse(source, base)
@@ -401,20 +404,21 @@ var pager = `
     <span class="text-pages">
       {{- $.I18n.Tr "Страницы" -}}:
     </span>
+    {{ $Sep := "?" }}{{ if hasquery .Prefix }}{{ $Sep = "&" }}{{ end }}
     {{ if gt $PrevPage 1 }}
-      <a class="first-page-link" href="./{{ template "prefix" }}">{{ if gt (dec $PrevPage) 1 }}{{ $.I18n.Tr "Первая" }}{{ else }}1{{ end }}</a>
+      <a class="first-page-link" href="./{{ .Prefix }}">{{ if gt (dec $PrevPage) 1 }}{{ $.I18n.Tr "Первая" }}{{ else }}1{{ end }}</a>
     {{ end }}
     {{ if gt (dec $PrevPage) 1 }}...{{ end }}
     {{ if ge $PrevPage 1 }}
-      <a class="prev-page-link" href="./{{ template "prefix" }}?page={{ $PrevPage }}">{{ $PrevPage }}</a>
+      <a class="prev-page-link" href="./{{ .Prefix }}{{ $Sep }}page={{ $PrevPage }}">{{ $PrevPage }}</a>
     {{ end }}
     <span class="current-page-number">{{ .PageNumber }}</span>
     {{ if le $NextPage .TotalPages }}
-      <a class="next-page-link" href="./{{ template "prefix" }}?page={{ $NextPage }}">{{ $NextPage }}</a>
+      <a class="next-page-link" href="./{{ .Prefix }}{{ $Sep }}page={{ $NextPage }}">{{ $NextPage }}</a>
     {{ end }}
     {{ if lt (inc $NextPage) .TotalPages }}...{{ end }}
     {{ if lt $NextPage .TotalPages }}
-    <a class="last-page-link" href="./{{ template "prefix" }}?page={{ .TotalPages }}">{{ if lt (inc $NextPage) .TotalPages }}{{ $.I18n.Tr "Последняя" }}{{ else }}{{ .TotalPages }}{{ end }}</a>
+    <a class="last-page-link" href="./{{ .Prefix }}{{ $Sep }}page={{ .TotalPages }}">{{ if lt (inc $NextPage) .TotalPages }}{{ $.I18n.Tr "Последняя" }}{{ else }}{{ .TotalPages }}{{ end }}</a>
     {{ end }}
   {{ end }}
 {{ end }}

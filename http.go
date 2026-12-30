@@ -266,12 +266,14 @@ func bookHandler(w http.ResponseWriter, r *http.Request) {
 		I18n       *Localizer
 		Books      []book
 		Genres     []genre
+		Prefix     string
 		PageNumber int
 		TotalPages int
 	}{
 		localizer,
 		books,
 		shortcutGenres,
+		"b",
 		page,
 		totalPages,
 	})
@@ -378,11 +380,13 @@ func authorHandler(w http.ResponseWriter, r *http.Request) {
 	err = executeTemplate(w, "author_index", struct {
 		I18n       *Localizer
 		Authors    []author
+		Prefix     string
 		PageNumber int
 		TotalPages int
 	}{
 		localizer,
 		authors,
+		"a",
 		page,
 		totalPages,
 	})
@@ -438,11 +442,13 @@ func sequenceHandler(w http.ResponseWriter, r *http.Request) {
 	err = executeTemplate(w, "sequence_index", struct {
 		I18n       *Localizer
 		Sequences  []sequence
+		Prefix     string
 		PageNumber int
 		TotalPages int
 	}{
 		localizer,
 		sequences,
+		"s",
 		page,
 		totalPages,
 	})
@@ -456,7 +462,13 @@ func genreHandler(w http.ResponseWriter, r *http.Request) {
 	localizer := NewLocalizer(i18nBundle, langFromRequest(r))
 
 	if id := ID(r); id > 0 {
-		books, g, err := BooksByGenre(id)
+		page := intFormValueDefault(r, "page", 1)
+		if page <= 0 {
+			http.NotFound(w, r)
+			return
+		}
+
+		books, totalPages, g, err := BooksByGenrePage(id, page)
 		if err == ErrNoRows {
 			http.NotFound(w, r)
 			return
@@ -469,13 +481,19 @@ func genreHandler(w http.ResponseWriter, r *http.Request) {
 		dropGenreFromBooks(books, id)
 
 		err = executeTemplate(w, "genre", struct {
-			I18n  *Localizer
-			Genre *genre
-			Books []book
+			I18n       *Localizer
+			Genre      *genre
+			Books      []book
+			Prefix     string
+			PageNumber int
+			TotalPages int
 		}{
 			localizer,
 			g,
 			books,
+			fmt.Sprintf("g?id=%d", id),
+			page,
+			totalPages,
 		})
 		if err != nil {
 			logError(r, err)
