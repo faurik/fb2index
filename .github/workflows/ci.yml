@@ -41,11 +41,11 @@ jobs:
         run: go test -cover ./...
 
       - name: golangci-lint
-        uses: golangci/golangci-lint-action@v6
+        uses: golangci/golangci-lint-action@v8
         with:
-          # Pinned to the same version as .gitlab-ci.yml; the config uses
-          # exportloopref, which was removed in golangci-lint v2.
-          version: v1.59.1
+          # v2 line supports Go 1.27 export data; the config is migrated
+          # to the v2 format (version: "2").
+          version: v2.16.0
 
   build:
     name: Build (${{ matrix.goos }}/${{ matrix.goarch }})

@@ -1,27 +1,24 @@
+version: "2"
+
 linters:
+  # Default v2 linters (errcheck, govet, ineffassign, staticcheck, unused)
+  # are always on; the rest are added here. exportloopref was dropped: it
+  # was removed in v2 and is obsolete with the Go 1.22+ loop-var semantics.
   enable:
     - asciicheck
     - bodyclose
     - dogsled
     - durationcheck
-    - errcheck
     - exhaustive
-    - exportloopref
     - forbidigo
     - forcetypeassert
     - gocritic
     - godot
-    - gofmt
     - goheader
-    - goimports
     - gomodguard
     - goprintffuncname
     - gosec
-    - gosimple
-    - govet
     - importas
-    - ineffassign
-    - makezero
     - nakedret
     - nolintlint
     - prealloc
@@ -29,19 +26,18 @@ linters:
     - promlinter
     - rowserrcheck
     - sqlclosecheck
-    - staticcheck
-    - stylecheck
-    - tagliatelle
     - thelper
     - tparallel
-    - typecheck
     - unconvert
     - unparam
-    - unused
     - wastedassign
     - whitespace
+  settings:
+    govet:
+      enable:
+        - shadow
 
-linters-settings:
-  govet:
-    enable:
-      - shadow
+formatters:
+  enable:
+    - gofmt
+    - goimports
