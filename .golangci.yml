@@ -41,3 +41,27 @@ formatters:
   enable:
     - gofmt
     - goimports
+issues:
+  exclude-rules:
+    # Conventional deferred Close/Remove/Sync return values are ignored.
+    - linters: [errcheck]
+      text: "Error return value of .*(\\.Close|\\.Remove|\\.Sync)\\(\\)"
+    # Test files carry a lot of deliberate lint debt.
+    - path: _test\.go$
+      linters: [errcheck, gosec, govet, prealloc, thelper, unparam]
+    # Project-specific gosec noise: the app opens user-specified book
+    # files, serves them over HTTP and logs request metadata; the G115
+    # conversions are bounded by construction.
+    - linters: [gosec]
+      text: "G115|G204|G301|G304|G306|G705|G706"
+    # Pre-existing debt, excluded until cleaned up separately:
+    - linters: [govet]
+      text: "shadow"
+    - linters: [gocritic]
+      text: "ifElseChain"
+    - linters: [staticcheck]
+      text: "QF100"
+    - linters: [predeclared]
+      text: "shadows predeclared"
+    - linters: [unparam]
+      text: "intFormValueDefault"

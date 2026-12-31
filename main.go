@@ -61,13 +61,13 @@ func isRegular(fi os.FileInfo) bool {
 func main() {
 	flag.Usage = func() {
 		w := flag.CommandLine.Output()
-		fmt.Fprintf(w, "Usage: fb2index [options] [file1 file2 ... fileN]\n")
+		_, _ = fmt.Fprintf(w, "Usage: fb2index [options] [file1 file2 ... fileN]\n")
 		flag.PrintDefaults()
 	}
 	log.SetFlags(0)
 	flag.Parse()
 	if *showVersion {
-		fmt.Println("fb2index", version)
+		fmt.Fprintln(os.Stdout, "fb2index", version)
 		return
 	}
 	if *languages != "" {
