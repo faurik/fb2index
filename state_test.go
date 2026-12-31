@@ -68,9 +68,9 @@ func TestClassifyFiles(t *testing.T) {
 		{Path: "mod.fb2", Size: 30, Mtime: 300},
 	}
 	state := map[string]indexedFile{
-		"same.fb2":  {Path: "same.fb2", Size: 20, Mtime: 200},
-		"mod.fb2":   {Path: "mod.fb2", Size: 31, Mtime: 300}, // size differs
-		"gone.fb2":  {Path: "gone.fb2", Size: 40, Mtime: 400},
+		"same.fb2": {Path: "same.fb2", Size: 20, Mtime: 200},
+		"mod.fb2":  {Path: "mod.fb2", Size: 31, Mtime: 300}, // size differs
+		"gone.fb2": {Path: "gone.fb2", Size: 40, Mtime: 400},
 	}
 
 	ch := classifyFiles(files, state)
