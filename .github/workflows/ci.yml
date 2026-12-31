@@ -98,11 +98,15 @@ jobs:
           VERSION: ${{ steps.ver.outputs.version }}
         run: |
           set -eu
-          base="${OUT%.*}"
+          # Strip only the extension explicitly: ${OUT%.*} would cut at the
+          # dot in the version number (fb2index_1.1.0_...) and both Linux
+          # archives would collide as fb2index_1.1.tar.gz.
           if [ "${OUT##*.}" = "exe" ]; then
+            base="${OUT%.exe}"
             (cd "$(dirname "$OUT")" && zip -9 "$(basename "$base").zip" "$(basename "$OUT")")
             archive="$(basename "$base").zip"
           else
+            base="$OUT"
             tar -czf "${base}.tar.gz" -C "$(dirname "$OUT")" "$(basename "$OUT")"
             archive="$(basename "$base").tar.gz"
           fi
