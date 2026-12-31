@@ -43,5 +43,5 @@ linters:
 
 linters-settings:
   govet:
-    fieldalignment: true
-    shadow: true
+    enable:
+      - shadow
