@@ -171,15 +171,19 @@ jobs:
         if: github.event_name != 'pull_request'
         run: |
           set -eu
-          image=$(echo "${{ steps.meta.outputs.tags }}" | head -n1)
+          # Prefer the semver tag; fall back to edge on branch pushes.
+          version="${{ steps.meta.outputs.version }}"
+          [ -n "$version" ] || version=edge
+          image="$REGISTRY/$IMAGE_NAME:$version"
           echo "Pulling $image"
           docker pull "$image"
           # Index the sample book from testdata, serve HTTP on all interfaces
           # (the default bind is 127.0.0.1, which port publishing can't reach).
+          # -r is a boolean, so /books must come after all flags.
           docker run -d --name smoke \
             -p 127.0.0.1:8080:8080 \
             -v "$PWD/testdata/zipped:/books:ro" \
-            "$image" -r /books -http 0.0.0.0:8080
+            "$image" -r -http 0.0.0.0:8080 /books
           ok=""
           for i in $(seq 1 60); do
             body=$(curl -sf http://127.0.0.1:8080/ || true)
