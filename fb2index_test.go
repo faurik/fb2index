@@ -73,7 +73,7 @@ func testFrom(t *testing.T, dir string) {
 	if err := cmd.Start(); err != nil {
 		t.Fatalf("%s: %v\n", dir, err)
 	}
-	defer cmd.Process.Kill() //nolint:errcheck
+	defer cmd.Process.Kill()
 
 	time.Sleep(1 * time.Second)
 

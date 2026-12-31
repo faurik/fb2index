@@ -643,7 +643,7 @@ func coverHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	b, err := BookByID(uint32(id))
+	b, err := BookByID(id)
 	if err == ErrNoRows {
 		http.NotFound(w, r)
 		return

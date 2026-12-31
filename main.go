@@ -67,7 +67,7 @@ func main() {
 	log.SetFlags(0)
 	flag.Parse()
 	if *showVersion {
-		fmt.Fprintln(os.Stdout, "fb2index", version)
+		_, _ = fmt.Fprintln(os.Stdout, "fb2index", version)
 		return
 	}
 	if *languages != "" {
