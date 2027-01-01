@@ -65,11 +65,13 @@ func main() {
 // message returns the raw commit message: FILE when arg names an
 // existing file, otherwise the message of git revision arg.
 func message(arg string) (string, error) {
-	if fi, err := os.Stat(arg); err == nil && !fi.IsDir() {
-		b, err := os.ReadFile(arg)
+	// arg comes from the command line by design (a message file or a
+	// git revision), so gosec's taint findings do not apply here.
+	if fi, err := os.Stat(arg); err == nil && !fi.IsDir() { //nolint:gosec
+		b, err := os.ReadFile(arg) //nolint:gosec
 		return string(b), err
 	}
-	out, err := exec.Command("git", "log", "-1", "--format=%B", arg).Output()
+	out, err := exec.Command("git", "log", "-1", "--format=%B", arg).Output() //nolint:gosec
 	if err != nil {
 		return "", fmt.Errorf("not a file and not a git revision: %s", arg)
 	}
