@@ -10,6 +10,13 @@ grouped by [git-cliff](https://git-cliff.org/).
 
 
 
+### Fixed
+
+
+- **hooks**: Nolint gosec taint findings in commitlint ([e06c42c])
+
+
+
 ### Documentation
 
 
