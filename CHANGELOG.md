@@ -15,6 +15,8 @@ grouped by [git-cliff](https://git-cliff.org/).
 
 - **hooks**: Nolint gosec taint findings in commitlint ([e06c42c])
 
+- **web**: Keep search bar controls on screen on narrow phones ([db530fb])
+
 
 
 ### Documentation
