@@ -1,0 +1,6 @@
+# Normalize text files to LF in the repository.
+* text=auto
+
+# Shell scripts must stay LF everywhere (used as hooks and in CI).
+*.sh text eol=lf
+.githooks/* text eol=lf

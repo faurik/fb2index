@@ -1,0 +1,20 @@
+#!/bin/sh
+# Conventional commit message check (rules in hooks/commitlint/main.go,
+# same rules git-cliff uses for changelog grouping).
+#
+# Enable once per clone:
+#
+#	git config core.hooksPath .githooks
+#
+# Works on Linux, macOS and Windows: Git for Windows runs hooks with its
+# bundled sh. Requires Go on PATH; when Go is missing the check is
+# skipped with a warning so commits are not blocked.
+
+msg="$1"
+
+if command -v go >/dev/null 2>&1; then
+	exec go run ./hooks/commitlint "$msg"
+fi
+
+echo "commit-msg: go not found on PATH, skipping commit message check" >&2
+exit 0

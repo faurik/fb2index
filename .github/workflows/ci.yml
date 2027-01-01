@@ -14,6 +14,45 @@ env:
   IMAGE_NAME: faurik/fb2index
 
 jobs:
+  commitlint:
+    name: Commitlint
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Validate commit messages
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            range="origin/${{ github.base_ref }}..HEAD"
+          else
+            from="${{ github.event.before }}"
+            to="${{ github.event.after }}"
+            zero="0000000000000000000000000000000000000000"
+            if [ "$to" = "$zero" ]; then
+              echo "ref deleted, nothing to check"
+              exit 0
+            fi
+            if [ "$from" = "$zero" ]; then
+              from=$(git hash-object -t tree /dev/null)
+            fi
+            range="$from..$to"
+          fi
+          echo "range: $range"
+          shas=$(git log --format=%H "$range")
+          if [ -z "$shas" ]; then
+            echo "no commits in range"
+            exit 0
+          fi
+          go run ./hooks/commitlint $shas
+
   test:
     name: Test
     runs-on: ubuntu-latest
