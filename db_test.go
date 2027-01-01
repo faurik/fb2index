@@ -290,3 +290,153 @@ func TestGetOrInsertSequenceTruncation(t *testing.T) {
 		t.Fatalf("sequences count = %d, want 2", count)
 	}
 }
+
+// TestTrimDBValue covers the whitespace trim applied to values before they
+// are inserted: spaces, tabs, carriage returns and NBSP are removed from
+// the start and end of every line, interior content stays intact.
+func TestTrimDBValue(t *testing.T) {
+	tests := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{name: "clean value unchanged", in: "Мерлен", want: "Мерлен"},
+		{name: "surrounding spaces", in: "  Мерлен  ", want: "Мерлен"},
+		{name: "surrounding tabs and CR", in: "\t\rМерлен\r\n\t", want: "Мерлен\n"},
+		{name: "NBSP around value", in: "\u00a0Мерлен\u00a0", want: "Мерлен"},
+		{name: "per-line trim keeps interior", in: "  line one  \n\tline\u00a0two\n line three  \n", want: "line one\nline\u00a0two\nline three\n"},
+		{name: "only whitespace trims to empty lines", in: " \t\r\n\u00a0", want: "\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := trimDBValue(tt.in); got != tt.want {
+				t.Errorf("trimDBValue(%q) = %q, want %q", tt.in, got, tt.want)
+			}
+		})
+	}
+}
+
+// TestGetOrInsertGenreTrim verifies the trim end-to-end through the genre
+// insertion path: a padded and a clean genre name map to the same row and
+// the stored value is stored clean.
+func TestGetOrInsertGenreTrim(t *testing.T) {
+	saved := engine
+	defer func() { engine = saved }()
+
+	ldb, err := sqlx.Connect("sqlite", filepath.Join(t.TempDir(), "genre.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ldb.Close()
+	engine = engineSqlite
+	db = ldb
+
+	ldb.MustExec("CREATE TABLE genres (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE)")
+
+	d := Indexer{}
+	d.genreStmt, err = ldb.Preparex("SELECT id FROM genres WHERE name = ?")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.genreStmt.Close()
+	d.insertGenreStmt, err = ldb.Preparex("INSERT INTO genres (name) VALUES (?)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.insertGenreStmt.Close()
+	d.lastInsertIDStmt, err = ldb.Preparex("SELECT last_insert_rowid()")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.lastInsertIDStmt.Close()
+
+	// Clean name first.
+	id1, ins1, err := d.getOrInsertGenre("sf_fantasy")
+	if err != nil || !ins1 {
+		t.Fatalf("clean name insert: id=%d inserted=%v err=%v", id1, ins1, err)
+	}
+
+	// Same name padded with spaces, tabs, CR and NBSP: must find the same
+	// row instead of inserting a second one.
+	id2, ins2, err := d.getOrInsertGenre(" \t sf_fantasy\r\u00a0")
+	if err != nil {
+		t.Fatalf("padded name: err=%v", err)
+	}
+	if ins2 || id2 != id1 {
+		t.Fatalf("padded name: id=%d inserted=%v, want id=%d inserted=false", id2, ins2, id1)
+	}
+
+	// Stored value is the clean one.
+	var stored string
+	err = ldb.Get(&stored, "SELECT name FROM genres WHERE id = ?", id1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored != "sf_fantasy" {
+		t.Fatalf("stored name = %q, want %q", stored, "sf_fantasy")
+	}
+
+	var count int
+	ldb.Get(&count, "SELECT COUNT(*) FROM genres")
+	if count != 1 {
+		t.Fatalf("genres count = %d, want 1", count)
+	}
+}
+
+// TestGetOrInsertAuthorTrim verifies the trim through the author insertion
+// path: a padded and a clean author map to the same row.
+func TestGetOrInsertAuthorTrim(t *testing.T) {
+	saved := engine
+	defer func() { engine = saved }()
+
+	ldb, err := sqlx.Connect("sqlite", filepath.Join(t.TempDir(), "author.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ldb.Close()
+	engine = engineSqlite
+	db = ldb
+
+	ldb.MustExec(`CREATE TABLE authors (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		first_name TEXT, middle_name TEXT, last_name TEXT, nickname TEXT,
+		UNIQUE (first_name, middle_name, last_name, nickname))`)
+
+	d := Indexer{}
+	d.authorStmt, err = ldb.Preparex("SELECT id FROM authors WHERE last_name = ? AND first_name = ? AND middle_name = ? AND nickname = ?")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.authorStmt.Close()
+	d.insertAuthorStmt, err = ldb.Preparex("INSERT INTO authors (first_name, middle_name, last_name, nickname) VALUES (?, ?, ?, ?)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.insertAuthorStmt.Close()
+	d.lastInsertIDStmt, err = ldb.Preparex("SELECT last_insert_rowid()")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.lastInsertIDStmt.Close()
+
+	clean := author{FirstName: "Иван", LastName: "Пятерочкин"}
+	id1, ins1, err := d.getOrInsertAuthor(clean)
+	if err != nil || !ins1 {
+		t.Fatalf("clean author insert: id=%d inserted=%v err=%v", id1, ins1, err)
+	}
+
+	padded := author{FirstName: "  Иван\u00a0", LastName: "\tПятерочкин\r"}
+	id2, ins2, err := d.getOrInsertAuthor(padded)
+	if err != nil {
+		t.Fatalf("padded author: err=%v", err)
+	}
+	if ins2 || id2 != id1 {
+		t.Fatalf("padded author: id=%d inserted=%v, want id=%d inserted=false", id2, ins2, id1)
+	}
+
+	var count int
+	ldb.Get(&count, "SELECT COUNT(*) FROM authors")
+	if count != 1 {
+		t.Fatalf("authors count = %d, want 1", count)
+	}
+}

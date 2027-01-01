@@ -152,6 +152,24 @@ func truncateName(s string) string {
 	return string(r[:maxNameLen])
 }
 
+// trimDBValue removes whitespace and similar characters (spaces, tabs,
+// carriage returns, non-breaking spaces) from the beginning and the end of
+// every line of s, leaving the interior content intact. Applied to values
+// before they are inserted, so values differing only by surrounding or
+// per-line whitespace deduplicate to the same database row.
+func trimDBValue(s string) string {
+	lines := strings.Split(s, "\n")
+	for i, line := range lines {
+		lines[i] = strings.Trim(line, trimDBCutset)
+	}
+	return strings.Join(lines, "\n")
+}
+
+// trimDBCutset is the set of characters trimDBValue removes from the ends
+// of each line: ASCII spaces, tabs and carriage returns plus the Unicode
+// space characters commonly found in book metadata (NBSP and friends).
+const trimDBCutset = " \t\r\u00a0\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u202f\u205f\u3000"
+
 // likeOperator returns the case-insensitive substring match operator for the
 // current engine. PostgreSQL's LIKE is case-sensitive, ILIKE is not, so ILIKE
 // is used there to match MySQL/SQLite behavior.
@@ -655,6 +673,9 @@ func (d *Indexer) upsertIndexedFile(b book) error {
 }
 
 func (d *Indexer) getOrInsertGenre(g string) (id uint32, inserted bool, err error) {
+	// Trim surrounding whitespace before looking up or inserting, so a
+	// padded and a clean genre name map to the same row.
+	g = trimDBValue(g)
 	err = d.genreStmt.Get(&id, g)
 	if err != sql.ErrNoRows {
 		return
@@ -674,6 +695,13 @@ func (d *Indexer) getOrInsertAuthor(a author) (id uint32, inserted bool, err err
 	// index spans all four name columns, so cap every component before
 	// looking it up or inserting it. Truncating before the SELECT keeps
 	// dedup consistent.
+	// Trim surrounding whitespace before truncating and looking up, so a
+	// padded and a clean name map to the same row, then cap every component
+	// before the SELECT or INSERT.
+	a.FirstName = trimDBValue(a.FirstName)
+	a.MiddleName = trimDBValue(a.MiddleName)
+	a.LastName = trimDBValue(a.LastName)
+	a.Nickname = trimDBValue(a.Nickname)
 	a.FirstName = truncateName(a.FirstName)
 	a.MiddleName = truncateName(a.MiddleName)
 	a.LastName = truncateName(a.LastName)
@@ -697,6 +725,7 @@ func (d *Indexer) getOrInsertSequence(name string) (id uint32, inserted bool, er
 	// (SQLSTATE 54000), so cap the name length before looking it up or
 	// inserting it. Truncating before the SELECT keeps dedup consistent:
 	// two books sharing the first 255 characters map to the same sequence.
+	name = trimDBValue(name)
 	name = truncateName(name)
 	err = d.sequenceStmt.Get(&id, name)
 	if err != sql.ErrNoRows {
@@ -713,6 +742,12 @@ func (d *Indexer) getOrInsertSequence(name string) (id uint32, inserted bool, er
 }
 
 func (d *Indexer) indexBook(b book) error {
+	// Trim surrounding whitespace from the inserted metadata so padded and
+	// clean values map to the same row. Archive and filename are left as
+	// they are: they are the filesystem signature used for incremental
+	// state, not user-facing text.
+	b.Title = trimDBValue(b.Title)
+	b.Lang = trimDBValue(b.Lang)
 	_, err := d.insertBookStmt.Exec(b.Title, b.Lang, b.Archive, b.Filename, b.Offset, b.CompressedSize, b.UncompressedSize, b.CRC32)
 	if err != nil {
 		switch engine {

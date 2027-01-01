@@ -244,7 +244,7 @@ loop:
 					return nil, ErrSkip
 				}
 			case "sequence":
-				name := attr(tok, "name")
+				name := trimDBValue(attr(tok, "name"))
 				if name != "" {
 					number, _ := strconv.Atoi(attr(tok, "number"))
 					desc.Sequences = append(desc.Sequences, sequence{
