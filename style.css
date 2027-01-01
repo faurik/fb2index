@@ -126,6 +126,7 @@ main {
 
 .global-search {
   flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -163,6 +164,7 @@ main {
 }
 
 .global-search button {
+  flex: none;
   border-radius: var(--radius-sm);
   padding: var(--space-2) var(--space-4);
 }
@@ -908,6 +910,28 @@ button:hover {
     flex-direction: column;
     flex-wrap: nowrap;
     padding: 0 var(--space-3);
+  }
+
+  /* Compact search on very narrow screens: the input yields width first
+     so the submit button and theme toggle always stay on screen. */
+  .main-header {
+    gap: var(--space-2);
+  }
+
+  .global-search {
+    min-width: 0;
+    padding-right: var(--space-1);
+  }
+
+  .global-search input {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .global-search button {
+    flex: none;
+    padding-inline: var(--space-3);
   }
 
   /* 44px touch targets for the main interactive controls. */
