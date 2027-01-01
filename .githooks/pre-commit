@@ -1,0 +1,54 @@
+#!/bin/sh
+# Pre-commit sanity checks for staged Go files:
+#
+#   - gofmt formatting (required; Go must be on PATH)
+#   - goimports (run when installed)
+#   - golangci-lint (run when installed; whole repo, uses its cache)
+#
+# Enable once per clone (together with the commit-msg hook):
+#
+#	git config core.hooksPath .githooks
+#
+# Skip for one commit with: git commit --no-verify
+#
+# Works on Linux, macOS and Windows: Git for Windows runs hooks with its
+# bundled sh.
+
+staged=$(git diff --cached --name-only --diff-filter=ACM -- '*.go')
+if [ -z "$staged" ]; then
+	exit 0
+fi
+
+if ! command -v gofmt >/dev/null 2>&1; then
+	echo "pre-commit: gofmt not found on PATH, skipping Go checks" >&2
+	exit 0
+fi
+
+fail=0
+
+# gofmt formatting.
+bad=$(printf '%s\n' "$staged" | xargs gofmt -l)
+if [ -n "$bad" ]; then
+	echo "pre-commit: not gofmt-formatted, fix with 'gofmt -w':" >&2
+	printf '%s\n' "$bad" >&2
+	fail=1
+fi
+
+# goimports (import ordering) when available.
+if command -v goimports >/dev/null 2>&1; then
+	bad=$(printf '%s\n' "$staged" | xargs goimports -l)
+	if [ -n "$bad" ]; then
+		echo "pre-commit: goimports issues, fix with 'goimports -w':" >&2
+		printf '%s\n' "$bad" >&2
+		fail=1
+	fi
+fi
+
+# golangci-lint when available.
+if command -v golangci-lint >/dev/null 2>&1; then
+	if ! golangci-lint run ./...; then
+		fail=1
+	fi
+fi
+
+exit $fail
