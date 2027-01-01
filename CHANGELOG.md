@@ -6,6 +6,17 @@ The format follows [Conventional Commits](https://www.conventionalcommits.org/),
 grouped by [git-cliff](https://git-cliff.org/).
 
 
+## Unreleased
+
+
+
+### Documentation
+
+
+- Verify changelog automation ([a43a090])
+
+
+
 ## v1.1.0 - 2027-01-01
 
 
