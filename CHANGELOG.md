@@ -17,6 +17,8 @@ grouped by [git-cliff](https://git-cliff.org/).
 
 - **web**: Keep search bar controls on screen on narrow phones ([db530fb])
 
+- **db**: Trim whitespace from values before inserting them ([6287828])
+
 
 
 ### Documentation
