@@ -22,6 +22,8 @@ grouped by [git-cliff](https://git-cliff.org/).
 
 - Verify changelog automation ([a43a090])
 
+- Add CONTRIBUTING.md with dev setup and commit rules ([cd789ef])
+
 
 
 ## v1.1.0 - 2027-01-01
