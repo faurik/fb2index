@@ -211,6 +211,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      # git-cliff needs the tag history, not just the workspace files.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - uses: actions/download-artifact@v4
         with:
           pattern: dist-*
@@ -223,19 +228,27 @@ jobs:
           cat *.sha256 | sort -k2 > SHA256SUMS.txt
           rm -f *.sha256
 
+      - name: Generate changelog
+        uses: orhun/git-cliff-action@v4
+        with:
+          config: cliff.toml
+          args: --latest --strip header
+        env:
+          OUTPUT: release-notes.md
+          GITHUB_REPO: ${{ github.repository }}
+
+      - name: Compose release body
+        run: |
+          {
+            cat release-notes.md
+            printf '\n## Docker image\n\n```\ndocker pull ghcr.io/faurik/fb2index:%s\n```\n\n' "$GITHUB_REF_NAME"
+            printf 'Multi-arch: linux/amd64, linux/arm64. Version tags `major.minor.patch`,\n`major.minor`, `major`, plus `sha-*` and `edge`.\n'
+          } > body.md
+
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2
         with:
           name: ${{ github.ref_name }}
-          generate_release_notes: true
-          body: |
-            ## Docker image
-
-            ```
-            docker pull ghcr.io/faurik/fb2index:${{ github.ref_name }}
-            ```
-
-            Multi-arch: linux/amd64, linux/arm64. Version tags `major.minor.patch`,
-            `major.minor`, `major`, plus `sha-*` and `edge`.
+          body_path: body.md
           files: |
             dist/*
