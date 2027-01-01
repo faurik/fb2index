@@ -252,3 +252,41 @@ jobs:
           body_path: body.md
           files: |
             dist/*
+
+  changelog:
+    name: Changelog
+    # Branch pushes only: tag pushes also update the GitHub release via
+    # git-cliff, and running the job for both refs of the same commit
+    # would race on pushing CHANGELOG.md.
+    if: startsWith(github.ref, 'refs/heads/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: changelog-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Generate CHANGELOG.md
+        uses: orhun/git-cliff-action@v4
+        with:
+          config: cliff.toml
+        env:
+          OUTPUT: CHANGELOG.md
+          GITHUB_REPO: ${{ github.repository }}
+
+      - name: Commit and push
+        run: |
+          if [ -z "$(git status --porcelain CHANGELOG.md)" ]; then
+            echo "CHANGELOG.md up to date"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CHANGELOG.md
+          git commit -m "docs(changelog): update CHANGELOG.md [skip ci]"
+          git push
