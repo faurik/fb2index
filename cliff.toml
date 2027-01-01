@@ -1,0 +1,70 @@
+# git-cliff configuration for fb2index.
+# Reference: https://git-cliff.org/docs/configuration
+#
+# Commit messages should follow Conventional Commits:
+#   <type>[(scope)][!]: <description>
+# Types used below: feat, fix, perf, refactor, revert, test, docs,
+# build, ci, chore. Anything else lands in "Other".
+
+[changelog]
+header = """
+# Changelog
+
+All notable changes to fb2index are documented in this file.\n
+The format follows [Conventional Commits](https://www.conventionalcommits.org/),\ngrouped by [git-cliff](https://git-cliff.org/).\n
+"""
+body = """
+{% if version %}
+## {{ version }} - {{ timestamp | date(format="%Y-%m-%d") }}
+{% else %}
+## Unreleased
+{% endif %}
+{% for group, commits in commits | group_by(attribute="group") %}
+
+### {{ group | striptags | trim | upper_first }}
+
+{% for commit in commits %}
+- {% if commit.scope %}**{{ commit.scope }}**: {% endif %}{{ commit.message | upper_first }} ([{{ commit.id | truncate(length=7, end="") }}]){% if commit.breaking %} [**breaking**]{% endif %}
+{% endfor %}
+{% endfor %}\n
+"""
+trim = true
+
+[git]
+conventional_commits = true
+filter_unconventional = true
+split_commits = false
+# Keep a breaking-change commit even if its type would be skipped.
+protect_breaking_commits = true
+tag_pattern = "v[0-9]*"
+sort_commits = "oldest"
+
+# Drop git trailers so they don't leak into changelog entries.
+commit_preprocessors = [
+    { pattern = "(Signed-off-by|Co-authored-by): .*", replace = "" },
+]
+
+# NOTE: inline array syntax on purpose. git-cliff 2.14 ignores
+# [[commit_parsers]] / [[commit_preprocessors]] table arrays in a
+# user config file and silently falls back to the defaults.
+commit_parsers = [
+    # Noise: housekeeping that adds nothing for users.
+    { message = "^chore", skip = true },
+    { message = "^ci", skip = true },
+    { message = "^style", skip = true },
+    { message = "^Merge", skip = true },
+    # Commits authored by the CI pipeline itself (changelog commits,
+    # bot re-tags). Belt and suspenders next to the [skip ci] guard.
+    { field = "author.email", pattern = ".*@users\\.noreply\\.github\\.com", skip = true },
+    { field = "author.name", pattern = "^(github-actions|dependabot)", skip = true },
+
+    { message = "^feat", group = "<!-- 0 -->Added" },
+    { message = "^fix", group = "<!-- 1 -->Fixed" },
+    { message = "^perf", group = "<!-- 2 -->Performance" },
+    { message = "^refactor", group = "<!-- 3 -->Refactor" },
+    { message = "^revert", group = "<!-- 4 -->Revert" },
+    { message = "^test", group = "<!-- 5 -->Testing" },
+    { message = "^docs", group = "<!-- 6 -->Documentation" },
+    { message = "^build", group = "<!-- 7 -->Build" },
+    { message = ".*", group = "<!-- 8 -->Other" },
+]
